@@ -159,6 +159,7 @@ describe("single executable", () => {
       `/people/${encodeURIComponent(String(ids.former))}`,
       "/companies",
       `/companies/${ids.company}`,
+      "/orphaned-files",
     ];
     const shell = await (await get("/")).text();
     for (const r of routes) {

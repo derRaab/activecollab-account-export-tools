@@ -118,6 +118,7 @@ export function overview(c: Ctx) {
       estimates: count("estimates"),
       people: count("people"),
       companies: count("companies"),
+      orphanedFiles: count("upload_files WHERE referenced_by_table IS NULL"),
       importIssues: count("import_issues"),
       rejected: count("rejected_records"),
     },
@@ -557,6 +558,27 @@ export function storedFileDetail(c: Ctx, kind: "attachment" | "file", id: number
 export function storedFileLocation(c: Ctx, kind: "attachment" | "file", id: number) {
   const table = kind === "attachment" ? "attachments" : "project_files";
   return one<{ name: string; mime_type: string; local_path: string | null }>(c, `SELECT name, mime_type, local_path FROM ${table} WHERE id = ?`, id);
+}
+
+/**
+ * Orphaned uploads: files in upload/ or files_index.json that no attachment or project file points to.
+ * `detect` gives the type of a file on disk (sniffed from its content, there is no declared type), or null if
+ * it can't be served.
+ */
+export function orphanedFiles(c: Ctx, detect: (path: string) => string | null) {
+  return all<{ path: string; size: number | null; in_index: number; on_disk: number }>(
+    c,
+    `SELECT path, size, in_index, on_disk FROM upload_files WHERE referenced_by_table IS NULL ORDER BY path`,
+  ).map((r) => {
+    const [month = "", name = ""] = r.path.split("/");
+    const type = r.on_disk ? detect(r.path) : null;
+    return { path: r.path, month, name, size: r.size ?? 0, inIndex: bool(r.in_index), onDisk: bool(r.on_disk), available: type !== null, type: type ?? "" };
+  });
+}
+
+/** An orphaned upload that is on disk, by its exact path in `upload_files` (the request only selects a row). */
+export function orphanedFileLocation(c: Ctx, path: string) {
+  return one<{ path: string }>(c, `SELECT path FROM upload_files WHERE path = ? AND referenced_by_table IS NULL AND on_disk = 1`, path);
 }
 
 // ─── Invoices and estimates ───────────────────────────────────────────────────

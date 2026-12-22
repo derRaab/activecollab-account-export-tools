@@ -560,13 +560,17 @@ export function makeSampleExport(outDir: string): string {
     rmSync(work, { recursive: true, force: true });
   }
 
-  // An upload that no record references, like in real exports.
+  // Uploads that no record references (orphaned files), like in real exports: one in the index and on disk,
+  // one on disk but not in the index, one in the index but missing from disk.
   upload("2019-04", "png", png(16, 16, [10, 10, 10]));
+  const notIndexed = upload("2019-05", "pdf", pdf("Orphaned sample brief"));
+  const notOnDisk = upload("2019-06", "txt", Buffer.from("Never written.\n"));
   for (const u of uploads) {
+    if (u === notOnDisk) continue;
     mkdirSync(join(outDir, "upload", u.location.split("/")[0]!), { recursive: true });
     writeFileSync(join(outDir, "upload", u.location), u.bytes);
   }
-  writeFileSync(join(outDir, "upload", "files_index.json"), JSON.stringify(uploads.map((u) => u.location)));
+  writeFileSync(join(outDir, "upload", "files_index.json"), JSON.stringify(uploads.filter((u) => u !== notIndexed).map((u) => u.location)));
   return outDir;
 }
 

@@ -7,7 +7,7 @@ import { importExport } from "../src/import/import";
 import { exportKey } from "../src/lib/export-dir";
 import { createApp } from "../src/server/app";
 import { listDir } from "../src/server/browse";
-import { previewKind, resolveStored, serveStored } from "../src/server/files";
+import { previewKind, resolveStored, serveStored, sniffMime } from "../src/server/files";
 import { Registry, type Importer } from "../src/server/registry";
 import { ftsQuery, HL_END, HL_START } from "../src/server/search";
 import { APP_CSP, contentDisposition, FILE_CSP, PDF_CSP } from "../src/server/security";
@@ -44,6 +44,8 @@ beforeAll(() => {
   const db = new Database(registry.dbPath(key));
   db.run(`UPDATE attachments SET local_path = '../users.json' WHERE id = 1067`);
   db.run(`UPDATE attachments SET local_path = '2019-01/${HEX}.png' WHERE id = 1120`);
+  // An orphaned upload that is the same symlink.
+  db.run(`INSERT INTO upload_files (path, size, in_index, on_disk) VALUES ('2019-01/${HEX}.png', 7, 0, 1)`);
   db.close();
   registry.open(exportDir);
 
@@ -179,6 +181,69 @@ describe("file serving", () => {
     expect(h).not.toMatch(/[\r\n]/);
     expect(h.split('"').length).toBe(3);
     expect(h).toContain("filename*=UTF-8''");
+  });
+});
+
+describe("orphaned files", () => {
+  type Orphan = { path: string; month: string; name: string; size: number; inIndex: boolean; onDisk: boolean; available: boolean; type: string };
+  let rows: Orphan[];
+  beforeAll(async () => {
+    rows = await body<Orphan[]>(await get(api("/orphaned-files")));
+  });
+  const byMonth = (m: string) => rows.find((r) => r.month === m)!;
+
+  test("lists every unreferenced upload with its status and detected type", async () => {
+    expect(rows.map((r) => [r.month, r.inIndex, r.onDisk, r.available, r.type])).toEqual([
+      ["2019-01", false, true, false, ""], // symlink out of upload/: listed, never served
+      ["2019-04", true, true, true, "image/png"],
+      ["2019-05", false, true, true, "application/pdf"],
+      ["2019-06", true, false, false, ""],
+    ]);
+    expect(byMonth("2019-04").path).toBe(`2019-04/${byMonth("2019-04").name}`);
+    expect(byMonth("2019-04").size).toBeGreaterThan(0);
+    const o = await body(await get(api("")));
+    expect(o.overview.counts.orphanedFiles).toBe(4);
+  });
+  test("view shows previewable types inline, download is always octet-stream", async () => {
+    const png = byMonth("2019-04");
+    const v = await get(api(`/orphaned-files/${png.path}/view`));
+    expect(v.status).toBe(200);
+    expect(v.headers.get("content-type")).toBe("image/png");
+    expect(v.headers.get("content-security-policy")).toBe(FILE_CSP);
+    expect(v.headers.get("x-content-type-options")).toBe("nosniff");
+    const pdf = await get(api(`/orphaned-files/${byMonth("2019-05").path}/view`));
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    const d = await get(api(`/orphaned-files/${png.path}/download`));
+    expect(d.headers.get("content-type")).toBe("application/octet-stream");
+    expect(d.headers.get("content-disposition")).toStartWith("attachment;");
+  });
+  test("only orphaned uploads on disk inside upload/ are served", async () => {
+    expect((await get(api(`/orphaned-files/${byMonth("2019-06").path}/view`))).status).toBe(404); // not on disk
+    expect((await get(api(`/orphaned-files/2019-01/${HEX}.png/view`))).status).toBe(404); // symlink out of upload/
+    const db = new Database(registry.dbPath(key), { readonly: true });
+    const referenced = (db.query(`SELECT path FROM upload_files WHERE referenced_by_table IS NOT NULL LIMIT 1`).get() as { path: string }).path;
+    db.close();
+    expect((await get(api(`/orphaned-files/${referenced}/download`))).status).toBe(404); // has a record: use its own route
+    for (const bad of ["../users.json", "2019-04/..%2F..%2Fusers.json", `2019-04/${"g".repeat(128)}`, `2019/${HEX}`, `2019-04/${HEX}.png/x`, "%2e%2e/%2e%2e"]) {
+      expect((await get(api(`/orphaned-files/${bad}/view`))).status).toBe(404);
+    }
+  });
+  test("type detection by content", () => {
+    const f = (name: string, data: string | Uint8Array) => {
+      const p = join(dir, name);
+      writeFileSync(p, data);
+      return sniffMime(p);
+    };
+    expect(f("a", new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(f("b", "GIF89a....")).toBe("image/gif");
+    expect(f("c", "RIFF\0\0\0\0WEBPVP8 ")).toBe("image/webp");
+    expect(f("d", "PK\x03\x04rest")).toBe("application/zip");
+    expect(f("e", "Invented plain text, ümlauts too.\n")).toBe("text/plain");
+    expect(f("f", `${"x".repeat(4095)}ü`)).toBe("text/plain"); // multi-byte character cut by the sample
+    expect(f("g", "<svg xmlns='http://www.w3.org/2000/svg'/>")).toBe("text/plain"); // served as text, never as SVG
+    expect(f("h", new Uint8Array([0x00, 0x01, 0x02]))).toBe("application/octet-stream");
+    expect(f("i", new Uint8Array([0xc3]))).toBe("application/octet-stream");
+    expect(sniffMime(join(dir, "missing"))).toBe("application/octet-stream");
   });
 });
 

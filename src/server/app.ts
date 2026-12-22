@@ -3,13 +3,14 @@
  *
  *   /api/exports, /api/exports/open, /api/fs        choose and open exports
  *   /api/x/<exportKey>/…                             read-only data of one export
+ *   /api/x/<key>/orphaned-files/<YYYY-MM>/<name>/…  uploads without a record (looked up in upload_files)
  *   /api/attachments/<id>/inline                     inline image of the active export (URL written by the importer)
  *   everything else                                  the built web app (SPA fallback to index.html)
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { listDir } from "./browse";
-import { resolveStored, serveStored } from "./files";
+import { resolveStored, serveStored, sniffMime } from "./files";
 import * as Q from "./queries";
 import { metaOf, OpenError, Registry } from "./registry";
 import { search, SEARCH_TYPES, type SearchType } from "./search";
@@ -72,6 +73,16 @@ export function createApp({ registry, staticDir = null, staticFiles = null }: Ap
       const abs = resolveStored(uploadDirOf(key, c.db), rec.local_path);
       if (!abs) return error(404, "file-unavailable");
       return serveStored(abs, rec.name, rec.mime_type, { disposition: mode === "download" ? "attachment" : "inline", imagesOnly: mode === "inline" }) ?? error(415, "not-an-image");
+    });
+
+  /** An orphaned upload, selected by its `upload_files` path; the file itself is resolved like any stored file. */
+  const orphan = (key: string, month: string, name: string, mode: "preview" | "download") =>
+    withDb(key, (c) => {
+      const rec = Q.orphanedFileLocation(c, `${month}/${name}`);
+      if (!rec) return null;
+      const abs = resolveStored(uploadDirOf(key, c.db), rec.path);
+      if (!abs) return error(404, "file-unavailable");
+      return serveStored(abs, name, sniffMime(abs), { disposition: mode === "download" ? "attachment" : "inline" });
     });
 
   const get: [RegExp, Handler][] = [
@@ -166,6 +177,21 @@ export function createApp({ registry, staticDir = null, staticFiles = null }: Ap
         return Q.personDetail(c, key);
       })],
     [/^\/api\/x\/([^/]+)\/companies$/, (m) => withDb(m[1]!, Q.companies)],
+    [
+      /^\/api\/x\/([^/]+)\/orphaned-files$/,
+      (m) =>
+        withDb(m[1]!, (c) => {
+          const dir = uploadDirOf(m[1]!, c.db);
+          return Q.orphanedFiles(c, (p) => {
+            const abs = resolveStored(dir, p);
+            return abs ? sniffMime(abs) : null;
+          });
+        }),
+    ],
+    [
+      /^\/api\/x\/([^/]+)\/orphaned-files\/(\d{4}-\d{2})\/([0-9a-f]{128}(?:\.[A-Za-z0-9]{1,10})?)\/(view|download)$/,
+      (m) => orphan(m[1]!, m[2]!, m[3]!, m[4] === "view" ? "preview" : "download"),
+    ],
     [/^\/api\/x\/([^/]+)\/companies\/(\d+)$/, (m) => withDb(m[1]!, (c) => Q.companyDetail(c, Number(m[2])))],
   ];
 

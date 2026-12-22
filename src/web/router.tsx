@@ -19,6 +19,7 @@ import { FilePage } from "./pages/file";
 import { SearchPage } from "./pages/search";
 import { InvoicesPage, InvoicePage, EstimatesPage, EstimatePage } from "./pages/invoices";
 import { PeoplePage, PersonPage, CompaniesPage, CompanyPage } from "./pages/people";
+import { OrphanedFilesPage } from "./pages/orphaned-files";
 
 const num = (s: string) => {
   if (!/^\d+$/.test(s)) throw notFound();
@@ -208,6 +209,12 @@ const companyRoute = createRoute({
   loader: ({ params }) => load(api.company(params.key, num(params.companyId))),
   component: CompanyPage,
 });
+const orphanedFilesRoute = createRoute({
+  getParentRoute: () => xRoute,
+  path: "orphaned-files",
+  loader: ({ params }) => load(api.orphanedFiles(params.key)),
+  component: OrphanedFilesPage,
+});
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -230,6 +237,7 @@ const routeTree = rootRoute.addChildren([
     personRoute,
     companiesRoute,
     companyRoute,
+    orphanedFilesRoute,
   ]),
 ]);
 

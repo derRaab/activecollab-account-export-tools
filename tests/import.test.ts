@@ -94,9 +94,10 @@ describe("import of the sample export", () => {
     expect(n("SELECT COUNT(*) AS n FROM people WHERE is_former = 0")).toBe(5);
     expect(n("SELECT COUNT(*) AS n FROM tasks t JOIN task_lists l ON l.id = t.task_list_id WHERE l.project_id <> t.project_id")).toBe(1);
   });
-  test("files map to upload/ and an unreferenced upload is listed", () => {
+  test("files map to upload/ and unreferenced uploads are listed", () => {
     expect(n("SELECT COUNT(*) AS n FROM attachments WHERE local_path IS NULL OR file_exists = 0")).toBe(0);
-    expect(n("SELECT COUNT(*) AS n FROM upload_files WHERE referenced_by_table IS NULL")).toBe(1);
+    expect(n("SELECT COUNT(*) AS n FROM upload_files WHERE referenced_by_table IS NULL")).toBe(3);
+    expect(n("SELECT COUNT(*) AS n FROM upload_files WHERE referenced_by_table IS NULL AND (in_index = 0 OR on_disk = 0)")).toBe(2);
     expect(n("SELECT COUNT(*) AS n FROM invoice_items")).toBe(9);
     expect(n("SELECT COUNT(*) AS n FROM estimate_items")).toBe(9);
   });

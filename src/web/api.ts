@@ -29,6 +29,7 @@ export type PersonRow = R<typeof Q.people>[number];
 export type PersonDetail = R<typeof Q.personDetail>;
 export type CompanyRow = R<typeof Q.companies>[number];
 export type CompanyDetail = R<typeof Q.companyDetail>;
+export type OrphanedFile = R<typeof Q.orphanedFiles>[number];
 export type SearchResult = R<typeof search>;
 export type SearchHit = SearchResult["hits"][number];
 export type { DirListing, ExportInfo, SearchType };
@@ -91,7 +92,11 @@ export const api = {
   person: (key: string, personKey: string) => request<PersonDetail>(`/api/x/${key}/people/${encodeURIComponent(personKey)}`),
   companies: (key: string) => request<CompanyRow[]>(`/api/x/${key}/companies`),
   company: (key: string, id: number) => request<CompanyDetail>(`/api/x/${key}/companies/${id}`),
+  orphanedFiles: (key: string) => request<OrphanedFile[]>(`/api/x/${key}/orphaned-files`),
 };
+
+/** URL of an orphaned upload (`path` is `YYYY-MM/<name>` from upload_files). */
+export const orphanUrl = (key: string, path: string, mode: "view" | "download") => `/api/x/${key}/orphaned-files/${path}/${mode}`;
 
 /** URLs of stored files (always by record id). `inline` (images only) exists for attachments; project files use `view`. */
 export const fileUrl = (key: string, kind: "attachment" | "file", id: number, mode: "view" | "download" | "inline") =>

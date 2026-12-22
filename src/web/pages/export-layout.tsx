@@ -16,6 +16,7 @@ const NAV = [
   { to: "/x/$key/estimates", label: "Estimates" },
   { to: "/x/$key/people", label: "People" },
   { to: "/x/$key/companies", label: "Companies" },
+  { to: "/x/$key/orphaned-files", label: "Orphaned files" },
 ] as const;
 
 export function ExportLayout() {

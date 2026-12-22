@@ -39,6 +39,12 @@ export function OverviewPage() {
               ["Project files", c.files.toLocaleString()],
               ["Time records", c.timeRecords.toLocaleString()],
               ["Expenses", c.expenses.toLocaleString()],
+              [
+                "Orphaned files",
+                <Link to="/x/$key/orphaned-files" params={{ key }}>
+                  {c.orphanedFiles.toLocaleString()}
+                </Link>,
+              ],
             ]}
           />
         </Card>
