@@ -61,5 +61,5 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
 - **Single executable** (`bun run build:exe`, smoke test `tests/exe.test.ts`): done and approved.
 - **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved, including the sort in the URL. Column ids are the header in lowercase words joined by hyphens (`?sort=-balance-due`).
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
-- **Zips read in memory** (no extraction, `bun run unzip` replaced by `bun run check-zips`): waiting for the user's approval.
+- **Zips read in memory** (no extraction, `bun run unzip` replaced by `bun run check-zips`): done and approved.
 - Work in small commits and stop for the user's approval when Phase 3 is done.
