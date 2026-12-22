@@ -22,7 +22,6 @@ export function ExportsPage() {
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   /** Imports the user left with "Back to the start page": they show as a badge only. */
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  const [sampleDir, setSampleDir] = useState<string | null>(null);
 
   const refresh = useCallback(() => api.exports().then((r) => setExports(r.exports)), []);
   useEffect(() => void refresh(), [refresh]);
@@ -96,7 +95,7 @@ export function ExportsPage() {
 
       {problem && <div className="mt-6 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{problem}</div>}
 
-      {exports !== null && exports.length === 0 && <GettingStarted sampleDir={sampleDir} onOpen={(d) => void open(d)} />}
+      {exports !== null && exports.length === 0 && <GettingStarted />}
 
       <Card title="Recent exports" className={`mt-6 ${exports !== null && exports.length === 0 ? "hidden" : ""}`}>
         {exports === null ? (
@@ -146,7 +145,7 @@ export function ExportsPage() {
         )}
       </Card>
 
-      <FolderBrowser onOpen={open} onSample={setSampleDir} />
+      <FolderBrowser onOpen={(d) => void open(d)} showSample={exports !== null && exports.length === 0} />
     </div>
   );
 }
@@ -218,10 +217,10 @@ export function ImportingView({ info, onBack, onRetry }: { info: ExportInfo | nu
 }
 
 /** Shown until the first export has been opened. */
-function GettingStarted({ sampleDir, onOpen }: { sampleDir: string | null; onOpen: (dir: string) => void }) {
+function GettingStarted() {
   const step = (n: number, title: string, body: ReactNode) => (
     <li className="flex gap-3">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{n}</span>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-700">{n}</span>
       <div>
         <div className="font-medium text-slate-900">{title}</div>
         <div className="text-sm text-slate-600">{body}</div>
@@ -229,8 +228,9 @@ function GettingStarted({ sampleDir, onOpen }: { sampleDir: string | null; onOpe
     </li>
   );
   return (
-    <Card title="Get started" className="mt-6">
-      <ol className="space-y-4">
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold text-slate-900">Get started</h2>
+      <ol className="mt-4 space-y-4">
         {step(1, "Get your account export", "The export of your ActiveCollab account. If it came as a ZIP file, unpack it first.")}
         {step(
           2,
@@ -242,96 +242,107 @@ function GettingStarted({ sampleDir, onOpen }: { sampleDir: string | null; onOpe
         )}
         {step(3, "Open it", "The first time, the app imports the export into a local search database. After that, it opens instantly and is listed here.")}
       </ol>
-      <div className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-600">
-        {sampleDir ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>No export at hand? Try the app with the invented sample export.</span>
-            <button className={buttonClass} onClick={() => onOpen(sampleDir)}>
-              Open the sample export
-            </button>
-          </div>
-        ) : (
-          <span>
-            No export at hand? In the repository, <code>bun run sample</code> creates an invented sample export to try the app with.
-          </span>
-        )}
-      </div>
-    </Card>
+    </section>
   );
 }
 
-function FolderBrowser({ onOpen, onSample }: { onOpen: (dir: string) => void; onSample: (dir: string | null) => void }) {
+/** Ends the folder browser until the first export has been opened. */
+function SampleHint({ sampleDir, onOpen }: { sampleDir: string | null; onOpen: (dir: string) => void }) {
+  return (
+    <div className="mt-4 text-sm text-slate-600">
+      {sampleDir ? (
+        <span>
+          No export at hand? Try the app with the invented sample export.{" "}
+          <button className="font-medium text-indigo-700 underline hover:text-indigo-900" onClick={() => onOpen(sampleDir)}>
+            Open the sample export
+          </button>
+        </span>
+      ) : (
+        <span>
+          No export at hand? In the repository, <code>bun run sample</code> creates an invented sample export to try the app with.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function FolderBrowser({ onOpen, showSample }: { onOpen: (dir: string) => void; showSample: boolean }) {
   const [listing, setListing] = useState<DirListing | null>(null);
   const [typed, setTyped] = useState("");
+  const [sampleDir, setSampleDir] = useState<string | null>(null);
   const go = useCallback((path?: string) => {
     void api.fs(path).then((l) => {
       setListing(l);
       setTyped(l.path);
-      onSample(l.shortcuts.find((s) => s.kind === "sample")?.path ?? null);
+      setSampleDir(l.shortcuts.find((s) => s.kind === "sample")?.path ?? null);
     });
-  }, [onSample]);
+  }, []);
   useEffect(() => go(), [go]);
 
   return (
-    <Card title="Open an export folder" className="mt-6">
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go(typed);
-        }}
-      >
-        <input className={`${inputClass} flex-1 font-mono`} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Folder path" spellCheck={false} />
-        <button className={buttonClass} type="submit">
-          Go
-        </button>
-      </form>
-      {listing && (
-        <>
-          <div className="mt-3 flex flex-wrap gap-2 text-sm">
-            {listing.parent && (
-              <button className={buttonClass} onClick={() => go(listing.parent!)}>
-                ↑ Up
-              </button>
-            )}
-            {listing.shortcuts.map((s) => (
-              <button key={s.path} className={buttonClass} onClick={() => go(s.path)}>
-                {s.label}
-              </button>
-            ))}
-          </div>
-          {listing.isExport ? (
-            <div className="mt-4 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3">
-              <span className="text-sm text-emerald-800">This folder is an ActiveCollab export.</span>
-              <button className={primaryButtonClass} onClick={() => onOpen(listing.path)}>
-                Open this export
-              </button>
-            </div>
-          ) : listing.error ? (
-            <p className="mt-4 text-sm text-rose-700">{listing.error === "not-found" ? "This folder doesn't exist." : "This folder can't be read."}</p>
-          ) : (
-            <ul className="mt-3 max-h-96 overflow-auto rounded-md border border-slate-200">
-              {listing.dirs.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">No subfolders.</li>}
-              {listing.dirs.map((d) => (
-                <li key={d.path} className="flex items-center justify-between border-b border-slate-100 last:border-0">
-                  <button className="flex-1 px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={() => go(d.path)}>
-                    📁 {d.name}
-                  </button>
-                  {d.isExport && (
-                    <button className="mr-2 text-sm font-medium text-indigo-700 hover:underline" onClick={() => onOpen(d.path)}>
-                      Open export
-                    </button>
-                  )}
-                </li>
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold text-slate-900">Open an export folder</h2>
+      <Card className="mt-4">
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go(typed);
+          }}
+        >
+          <input className={`${inputClass} flex-1 font-mono`} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Folder path" spellCheck={false} />
+          <button className={buttonClass} type="submit">
+            Go
+          </button>
+        </form>
+        {listing && (
+          <>
+            <div className="mt-3 flex flex-wrap gap-2 text-sm">
+              {listing.parent && (
+                <button className={buttonClass} onClick={() => go(listing.parent!)}>
+                  ↑ Up
+                </button>
+              )}
+              {listing.shortcuts.map((s) => (
+                <button key={s.path} className={buttonClass} onClick={() => go(s.path)}>
+                  {s.label}
+                </button>
               ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-slate-500">
-            An export folder contains <code>users.json</code>, <code>projects/</code> and <code>upload/</code>. Opening it for the first time reads the project archives and builds
-            the archive database. Nothing in the export is written, changed or deleted.
-          </p>
-        </>
-      )}
-    </Card>
+            </div>
+            {listing.isExport ? (
+              <div className="mt-4 flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <span className="text-sm text-emerald-800">This folder is an ActiveCollab export.</span>
+                <button className={primaryButtonClass} onClick={() => onOpen(listing.path)}>
+                  Open this export
+                </button>
+              </div>
+            ) : listing.error ? (
+              <p className="mt-4 text-sm text-rose-700">{listing.error === "not-found" ? "This folder doesn't exist." : "This folder can't be read."}</p>
+            ) : (
+              <ul className="mt-3 max-h-96 overflow-auto rounded-md border border-slate-200">
+                {listing.dirs.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">No subfolders.</li>}
+                {listing.dirs.map((d) => (
+                  <li key={d.path} className="flex items-center justify-between border-b border-slate-100 last:border-0">
+                    <button className="flex-1 px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={() => go(d.path)}>
+                      📁 {d.name}
+                    </button>
+                    {d.isExport && (
+                      <button className="mr-2 text-sm font-medium text-indigo-700 hover:underline" onClick={() => onOpen(d.path)}>
+                        Open export
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-slate-500">
+              An export folder contains <code>users.json</code>, <code>projects/</code> and <code>upload/</code>. Opening it for the first time reads the project archives and builds
+              the archive database. Nothing in the export is written, changed or deleted.
+            </p>
+          </>
+        )}
+      </Card>
+      {showSample && <SampleHint sampleDir={sampleDir} onOpen={onOpen} />}
+    </section>
   );
 }
