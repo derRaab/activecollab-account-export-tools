@@ -8,7 +8,7 @@
  *   everything else                                  the built web app (SPA fallback to index.html)
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { listDir } from "./browse";
 import { resolveStored, serveStored, sniffMime } from "./files";
 import * as Q from "./queries";
@@ -89,10 +89,7 @@ export function createApp({ registry, staticDir = null, staticFiles = null }: Ap
     [/^\/api\/exports$/, () => json({ exports: registry.list(), active: registry.active })],
     [
       /^\/api\/fs$/,
-      (_m, u) => {
-        const last = registry.readRecent()[0]?.dir;
-        return json(listDir(u.searchParams.get("path"), last ? dirname(last) : null));
-      },
+      (_m, u) => json(listDir(u.searchParams.get("path"))),
     ],
     [/^\/api\/attachments\/([^/]+)\/inline$/, (m) => (registry.active ? file(registry.active, "attachment", m[1], "inline") : notFound())],
     [

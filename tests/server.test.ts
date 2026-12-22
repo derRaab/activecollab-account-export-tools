@@ -1,12 +1,12 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { importExport } from "../src/import/import";
 import { exportKey } from "../src/lib/export-dir";
 import { createApp } from "../src/server/app";
-import { listDir } from "../src/server/browse";
+import { APP_DATA_DIR, listDir, startDir } from "../src/server/browse";
 import { previewKind, resolveStored, serveStored, sniffMime } from "../src/server/files";
 import { Registry, type Importer } from "../src/server/registry";
 import { ftsQuery, HL_END, HL_START } from "../src/server/search";
@@ -140,6 +140,19 @@ describe("path traversal", () => {
       const r = await get(p);
       expect(await r.text()).not.toContain("secret");
     }
+  });
+  test("folder browser starts in the app's data/ folder, else the app folder, else Home", async () => {
+    const data = join(dir, "app", "data");
+    mkdirSync(data, { recursive: true });
+    expect(startDir(data, join(dir, "app"))).toBe(data);
+    expect(startDir(join(dir, "app", "missing"), join(dir, "app"))).toBe(join(dir, "app"));
+    expect(startDir(join(dir, "x"), join(dir, "y"))).toBe(homedir());
+    expect(listDir(null, data).path).toBe(data);
+    expect(listDir("relative/path", data).path).toBe(data);
+    // The API starts where startDir() says, whatever export was opened last.
+    const l = await body<{ path: string }>(await get("/api/fs"));
+    expect(l.path).toBe(startDir());
+    expect(APP_DATA_DIR).toEndWith("/data");
   });
 });
 
@@ -360,8 +373,21 @@ describe("exports", () => {
     const { shortcuts } = listDir(dir);
     expect(shortcuts[0]?.kind).toBe("home");
     for (const s of shortcuts.slice(1)) {
-      expect(["default", "sample"]).toContain(s.kind);
+      expect(["data", "default", "sample"]).toContain(s.kind);
       expect(statSync(s.path).isDirectory()).toBe(true);
     }
+  });
+  test("folder browser starts in the app's data/ folder, else the app folder, else Home", async () => {
+    const data = join(dir, "app", "data");
+    mkdirSync(data, { recursive: true });
+    expect(startDir(data, join(dir, "app"))).toBe(data);
+    expect(startDir(join(dir, "app", "missing"), join(dir, "app"))).toBe(join(dir, "app"));
+    expect(startDir(join(dir, "x"), join(dir, "y"))).toBe(homedir());
+    expect(listDir(null, data).path).toBe(data);
+    expect(listDir("relative/path", data).path).toBe(data);
+    // The API starts where startDir() says, whatever export was opened last.
+    const l = await body<{ path: string }>(await get("/api/fs"));
+    expect(l.path).toBe(startDir());
+    expect(APP_DATA_DIR).toEndWith("/data");
   });
 });

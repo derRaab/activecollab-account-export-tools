@@ -13,12 +13,14 @@ export interface DirListing {
   dirs: { name: string; path: string; isExport: boolean }[];
   /** Listing failed (no permission, not a directory). */
   error: "not-found" | "not-readable" | null;
-  shortcuts: { kind: "home" | "default" | "sample"; label: string; path: string }[];
+  shortcuts: { kind: "home" | "data" | "default" | "sample"; label: string; path: string }[];
 }
 
 const MAX_DIRS = 2000;
 /** Where `bun run sample` writes the invented sample export. */
 export const SAMPLE_EXPORT_DIR = join(REPO_ROOT, "sample-export");
+/** The app's data folder (`data/` in the repository, or next to the single executable). */
+export const APP_DATA_DIR = join(REPO_ROOT, "data");
 
 const isDirectory = (p: string) => {
   try {
@@ -28,13 +30,19 @@ const isDirectory = (p: string) => {
   }
 };
 
-/** List `input`, or `start` (e.g. the folder next to the last opened export), or the home folder. */
-export function listDir(input: string | null, start?: string | null): DirListing {
-  const path = input && isAbsolute(input) ? resolve(input) : start && isAbsolute(start) ? resolve(start) : homedir();
+/** Where the folder browser starts: the app's `data/` folder, else the app folder, else the home folder. */
+export function startDir(dataDir = APP_DATA_DIR, appDir = REPO_ROOT): string {
+  return [dataDir, appDir].find(isDirectory) ?? homedir();
+}
+
+/** List `input`, or the start folder when no (absolute) path is given. */
+export function listDir(input: string | null, start: string = startDir()): DirListing {
+  const path = input && isAbsolute(input) ? resolve(input) : resolve(start);
   const parent = dirname(path) === path ? null : dirname(path);
   // Shortcuts to folders that exist: the default export location, and the invented sample (`bun run sample`).
   const shortcuts: DirListing["shortcuts"] = [
     { kind: "home" as const, label: "Home", path: homedir() },
+    { kind: "data" as const, label: "App data (data/)", path: APP_DATA_DIR },
     { kind: "default" as const, label: "Default export (data/export)", path: DEFAULT_EXPORT_DIR },
     { kind: "sample" as const, label: "Sample export (invented data)", path: SAMPLE_EXPORT_DIR },
   ].filter((s) => s.kind === "home" || isDirectory(s.path));
