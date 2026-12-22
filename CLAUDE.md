@@ -19,7 +19,7 @@ A local, read-only, offline browser for a full ActiveCollab account export, kept
 
 ## Commands
 
-- `bun install`, then `git config core.hooksPath .githooks`
+- `bun install` (its `prepare` script also runs `git config core.hooksPath .githooks`)
 - `bun run unzip [--export <dir>]`: extract the project zips (safe to repeat)
 - `bun run analyze [--export <dir>]`: run every analysis step; reports go to `data/build/<exportKey>/reports`
 - `bun run import [--export <dir>]`: unzip, validate and import into `data/build/<exportKey>/archive.sqlite`, then check counts (see docs/database.md)
