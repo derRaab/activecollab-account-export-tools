@@ -62,5 +62,5 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
 - **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved, including the sort in the URL. Column ids are the header in lowercase words joined by hyphens (`?sort=-balance-due`).
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
 - **Zips read in memory** (no extraction, `bun run unzip` replaced by `bun run check-zips`): done and approved.
-- **Orphaned files list** (`/x/<key>/orphaned-files`, uploads without a record, type detected from the content): waiting for the user's approval.
+- **Orphaned files list** (`/x/<key>/orphaned-files`, uploads without a record, type detected from the content; served by `upload_files` path, approved exception to id-only file serving): done and approved.
 - Work in small commits and stop for the user's approval when Phase 3 is done.
