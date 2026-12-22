@@ -33,6 +33,8 @@ export interface ExportInfo {
   importedAt: string | null;
   /** Export time (signature timestamp, unix seconds), if imported. */
   exportedAt: number | null;
+  /** When the running import started (ISO time), while status is "importing". */
+  importStartedAt: string | null;
 }
 
 /** Runs an import of `exportDir` into `dbPath`; resolves to true on success. */
@@ -46,7 +48,7 @@ export class OpenError extends Error {
 
 export class Registry {
   private dbs = new Map<string, Database>();
-  private jobs = new Map<string, { state: "importing" | "error" }>();
+  private jobs = new Map<string, { state: "importing" | "error"; startedAt: string }>();
   /** Key of the export opened last (for the unkeyed `/api/attachments/<id>/inline`). */
   active: string | null = null;
 
@@ -112,8 +114,8 @@ export class Registry {
 
   info(key: string, dir: string, openedAt: string | null): ExportInfo {
     const job = this.jobs.get(key);
-    const base = { key, dir, name: basename(dir), openedAt, dirOk: validateExportDir(dir).ok, importedAt: null, exportedAt: null };
-    if (job) return { ...base, status: job.state };
+    const base = { key, dir, name: basename(dir), openedAt, dirOk: validateExportDir(dir).ok, importedAt: null, exportedAt: null, importStartedAt: null };
+    if (job) return { ...base, status: job.state, importStartedAt: job.state === "importing" ? job.startedAt : null };
     const path = this.dbPath(key);
     if (!existsSync(path)) return { ...base, status: "not-imported" };
     const db = this.db(key);
@@ -166,13 +168,14 @@ export class Registry {
 
   private startImport(key: string, dir: string) {
     this.closeDb(key);
-    this.jobs.set(key, { state: "importing" });
+    const startedAt = new Date().toISOString();
+    this.jobs.set(key, { state: "importing", startedAt });
     this.importer(dir, this.dbPath(key))
       .catch(() => false)
       .then((ok) => {
         this.closeDb(key);
         if (ok) this.jobs.delete(key);
-        else this.jobs.set(key, { state: "error" });
+        else this.jobs.set(key, { state: "error", startedAt });
         // Value-free log line.
         console.log(`import of export ${key}: ${ok ? "done" : "failed"}`);
       });

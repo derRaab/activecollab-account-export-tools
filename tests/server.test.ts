@@ -350,11 +350,16 @@ describe("exports", () => {
   });
   test("opening an export without a database imports it", async () => {
     const other = makeSampleExport(join(dir, "export2"));
-    const r = await body<{ key: string; status: string }>(await post("/api/exports/open", { dir: other }));
+    const before = Date.now();
+    const r = await body<{ key: string; status: string; importStartedAt: string | null }>(await post("/api/exports/open", { dir: other }));
     expect(r.status).toBe("importing");
+    // The start time lets the importing view show how long it has been running, also after a reload.
+    expect(Date.parse(r.importStartedAt!)).toBeGreaterThanOrEqual(before - 1000);
     expect((await get(`/api/x/${r.key}/projects`)).status).toBe(409);
     await registry.idle();
     expect((await get(`/api/x/${r.key}/projects`)).status).toBe(200);
+    const done = (await body<{ exports: { key: string; status: string; importStartedAt: string | null }[] }>(await get("/api/exports"))).exports.find((e) => e.key === r.key)!;
+    expect(done).toMatchObject({ status: "ready", importStartedAt: null });
     expect(imports.length).toBe(1);
     expect((await post(`/api/exports/${r.key}/forget`, {})).status).toBe(200);
     expect((await body<{ exports: { key: string }[] }>(await get("/api/exports"))).exports.map((e) => e.key)).not.toContain(r.key);
