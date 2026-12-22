@@ -2,6 +2,7 @@
   "name": "activecollab-account-export-tools",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "typecheck": "tsc --noEmit",

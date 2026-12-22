@@ -96,3 +96,7 @@ The executable contains the whole app and needs neither Bun nor this repository.
 - [CLAUDE.md](CLAUDE.md): privacy rules for working on this code, and the project status
 
 When working on the code, use only the invented sample export for development, tests and screenshots, and never commit anything from `data/`.
+
+## License
+
+[MIT](LICENSE)
