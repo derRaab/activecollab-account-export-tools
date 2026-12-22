@@ -1,0 +1,7 @@
+#!/bin/sh
+# Blocks commits that contain export data or values from it.
+if git diff --cached --name-only | grep -qE '^data/'; then
+  echo "pre-commit: refusing to commit files under data/" >&2
+  exit 1
+fi
+exec bun scripts/leak-check.ts --staged

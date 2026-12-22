@@ -1,0 +1,24 @@
+{
+  "name": "activecollab-account-export-tools",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "unzip": "bun scripts/00-unzip-projects.ts",
+    "analyze:inventory": "bun scripts/01-inventory.ts",
+    "analyze:types": "bun scripts/02-quicktype.ts",
+    "analyze:keys": "bun scripts/03-key-check.ts",
+    "analyze:structure": "bun scripts/04-structure.ts",
+    "analyze:relations": "bun scripts/05-relations.ts",
+    "analyze:integrity": "bun scripts/06-integrity.ts",
+    "analyze:secrets": "bun scripts/07-secrets.ts",
+    "analyze": "bun run analyze:inventory && bun run analyze:types && bun run analyze:keys && bun run analyze:structure && bun run analyze:relations && bun run analyze:integrity && bun run analyze:secrets",
+    "leak-check": "bun scripts/leak-check.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "quicktype": "26.0.0",
+    "typescript": "7.1.2"
+  }
+}
