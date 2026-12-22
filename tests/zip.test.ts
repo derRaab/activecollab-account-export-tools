@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findInnerFolder, isUnsafeMemberPath, listProjectZips, parseInnerFolder, parseZipName, PROJECT_JSON_FILES, unzipProject, validateMembers } from "../scripts/lib/zip";
+import { findInnerFolder, isUnsafeMemberPath, listProjectZips, parseInnerFolder, parseZipName, PROJECT_JSON_FILES, unzipProject, validateMembers } from "../src/lib/zip";
 
 const inner = "7-project-42-for-member-9";
 const members = [`${inner}/`, ...PROJECT_JSON_FILES.map((f) => `${inner}/${f}`)];

@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classifyString, flagKey } from "../scripts/lib/classify";
-import { EXPECTED_TOP_LEVEL_JSON, exportKey, resolveExportDir, validateExportDir } from "../scripts/lib/export-dir";
-import { walk } from "../scripts/lib/walk";
+import { classifyString, flagKey } from "../src/lib/classify";
+import { EXPECTED_TOP_LEVEL_JSON, exportKey, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
+import { walk } from "../src/lib/walk";
 import { collectNeedles, findHits } from "../scripts/leak-check";
 
 describe("walk", () => {

@@ -2,12 +2,12 @@
  * Structure report over ALL records: per entity and key path, presence, null rate, type mix,
  * string shapes, zero counts and (for technical fields only) distinct values.
  */
-import { classifyString, looksLikeUnixSeconds } from "./lib/classify";
-import { buildDirFor, resolveExportDir } from "./lib/export-dir";
-import { bump, mdTable, pct, writeReport } from "./lib/report";
-import { listSources, readSource, recordsOf } from "./lib/sources";
-import { isTechnicalKey, MAX_DISTINCT_TECHNICAL, TECHNICAL_VALUE } from "./lib/technical";
-import { jsonType, walk } from "./lib/walk";
+import { classifyString, looksLikeUnixSeconds } from "../src/lib/classify";
+import { buildDirFor, resolveExportDir } from "../src/lib/export-dir";
+import { bump, mdTable, pct, writeReport } from "../src/lib/report";
+import { listSources, readSource, recordsOf } from "../src/lib/sources";
+import { isTechnicalKey, MAX_DISTINCT_TECHNICAL, TECHNICAL_VALUE } from "../src/lib/technical";
+import { jsonType, walk } from "../src/lib/walk";
 
 export interface PathStats {
   present: number;

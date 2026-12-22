@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-/** Repository root (this file lives in scripts/lib). */
+/** Repository root (this file lives in src/lib). */
 export const REPO_ROOT = resolve(import.meta.dir, "../..");
 export const DEFAULT_EXPORT_DIR = join(REPO_ROOT, "data/export");
 

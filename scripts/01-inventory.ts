@@ -1,9 +1,9 @@
 /** Inventory of an export from metadata only: counts, sizes, extensions. Never prints file names of uploads or zips. */
 import { readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { buildDirFor, resolveExportDir, validateExportDir } from "./lib/export-dir";
-import { bump, mdTable, writeReport } from "./lib/report";
-import { findInnerFolder, listProjectZips, listZipMembers, validateMembers } from "./lib/zip";
+import { buildDirFor, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
+import { bump, mdTable, writeReport } from "../src/lib/report";
+import { findInnerFolder, listProjectZips, listZipMembers, validateMembers } from "../src/lib/zip";
 
 const exportDir = resolveExportDir();
 const buildDir = buildDirFor(exportDir);

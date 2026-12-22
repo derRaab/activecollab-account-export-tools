@@ -7,8 +7,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildDirFor, REPO_ROOT, resolveExportDir } from "./lib/export-dir";
-import { listSources, readSource, recordsOf, type Source } from "./lib/sources";
+import { buildDirFor, REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
+import { listSources, readSource, recordsOf, type Source } from "../src/lib/sources";
 
 const QUICKTYPE = join(REPO_ROOT, "node_modules/.bin/quicktype");
 const CONCURRENCY = 8;

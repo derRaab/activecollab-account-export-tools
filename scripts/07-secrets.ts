@@ -5,11 +5,11 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { classifyString } from "./lib/classify";
-import { buildDirFor, REPO_ROOT, resolveExportDir } from "./lib/export-dir";
-import { loadExport } from "./lib/load";
-import { bump, mdTable, writeReport } from "./lib/report";
-import { walk } from "./lib/walk";
+import { classifyString } from "../src/lib/classify";
+import { buildDirFor, REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
+import { loadExport } from "../src/lib/load";
+import { bump, mdTable, writeReport } from "../src/lib/report";
+import { walk } from "../src/lib/walk";
 
 export const SECRET_NAME = /(pass(word|wd)?|hash|token|secret|api_?key|salt|session|otp|private_?key|credential|auth|signature|access_?key|cookie)/i;
 /** Long random-looking path or query segment (embedded access tokens). */

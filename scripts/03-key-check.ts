@@ -7,11 +7,11 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { flagKey, type KeyFlag } from "./lib/classify";
-import { buildDirFor, resolveExportDir } from "./lib/export-dir";
-import { bump, mdTable, writeReport } from "./lib/report";
-import { listSources, readSource, recordsOf } from "./lib/sources";
-import { walk } from "./lib/walk";
+import { flagKey, type KeyFlag } from "../src/lib/classify";
+import { buildDirFor, resolveExportDir } from "../src/lib/export-dir";
+import { bump, mdTable, writeReport } from "../src/lib/report";
+import { listSources, readSource, recordsOf } from "../src/lib/sources";
+import { walk } from "../src/lib/walk";
 
 export const MANY_KEYS = 60;
 export const MAP_MIN_DISTINCT = 30;

@@ -4,9 +4,9 @@
  */
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { buildDirFor, resolveExportDir } from "./lib/export-dir";
-import { loadExport, type Row } from "./lib/load";
-import { mdTable, pct, writeReport } from "./lib/report";
+import { buildDirFor, resolveExportDir } from "../src/lib/export-dir";
+import { loadExport, type Row } from "../src/lib/load";
+import { mdTable, pct, writeReport } from "../src/lib/report";
 
 /** parent_type value → entity. */
 export const PARENT_TYPES: Record<string, string> = { Task: "tasks", Comment: "comments", Discussion: "discussions", Note: "notes", Project: "project", File: "files" };

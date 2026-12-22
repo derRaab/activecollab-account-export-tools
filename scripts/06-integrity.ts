@@ -5,12 +5,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
-import { looksLikeUnixSeconds } from "./lib/classify";
-import { buildDirFor, resolveExportDir } from "./lib/export-dir";
-import { loadExport } from "./lib/load";
-import { bump, mdTable, writeReport } from "./lib/report";
-import { listSources } from "./lib/sources";
-import { walk } from "./lib/walk";
+import { looksLikeUnixSeconds } from "../src/lib/classify";
+import { buildDirFor, resolveExportDir } from "../src/lib/export-dir";
+import { loadExport } from "../src/lib/load";
+import { bump, mdTable, writeReport } from "../src/lib/report";
+import { listSources } from "../src/lib/sources";
+import { walk } from "../src/lib/walk";
 
 const MOJIBAKE = /Ã[\u0080-¿]|â€[\u0080-¿‘-„™]|Â[ -¿]/;
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;

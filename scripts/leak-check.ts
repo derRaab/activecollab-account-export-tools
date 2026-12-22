@@ -11,11 +11,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT, resolveExportDir } from "./lib/export-dir";
-import { classifyString } from "./lib/classify";
-import { listSources, MissingUnzipError, readSource } from "./lib/sources";
-import { isTechnicalKey } from "./lib/technical";
-import { walk } from "./lib/walk";
+import { REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
+import { classifyString } from "../src/lib/classify";
+import { listSources, MissingUnzipError, readSource } from "../src/lib/sources";
+import { isTechnicalKey } from "../src/lib/technical";
+import { walk } from "../src/lib/walk";
 
 /** Entities whose string fields identify people or organizations: their single words count as tokens. */
 const IDENTITY_ENTITIES = new Set(["users", "companies"]);
