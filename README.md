@@ -2,6 +2,8 @@
 
 **TL;DR:** `bun install && bun run app`, then open your export folder.
 
+> **Status: early draft.** This was built quickly to keep one account's export readable, so expect rough edges. Missing a feature or found a bug? [Open an issue](https://github.com/derRaab/activecollab-account-export-tools/issues).
+
 Keep your ActiveCollab account readable after you stop using ActiveCollab. This app turns a full **account export** into a local, searchable archive you open in your browser: projects, task lists, tasks with subtasks and comments, discussions, notes, files and attachments, time records, expenses, invoices and estimates with line items, people (including former users) and companies.
 
 - **Offline and private:** runs only on your computer (`127.0.0.1`), makes no requests to the internet, and never changes the export.
