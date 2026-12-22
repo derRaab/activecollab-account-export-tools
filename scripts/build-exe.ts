@@ -75,4 +75,5 @@ run([
   "--outfile",
   outfile,
 ]);
-console.log(`built ${relative(REPO_ROOT, outfile) || outfile} with ${files.length} embedded UI files`);
+const shown = outfile.startsWith(REPO_ROOT + "/") ? relative(REPO_ROOT, outfile) : outfile;
+console.log(`built ${shown} with ${files.length} embedded UI files`);
