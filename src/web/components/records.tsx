@@ -114,7 +114,7 @@ export function TrackedTable({ rows, kind, showParent = true, sortParam }: { row
     { id: "date", accessorFn: (r) => unsetAsEmpty(r.recordDate), header: "Date", cell: (c) => <span className="whitespace-nowrap">{day(c.row.original.recordDate)}</span>, sortFn: "number" },
     { id: "person", accessorFn: (r) => r.user?.name ?? "", header: "Person", cell: (c) => <PersonLink p={c.row.original.user} />, sortFn: "text" },
     {
-      id: "value",
+      id: kind === "time" ? "hours" : "amount",
       accessorKey: "value",
       header: kind === "time" ? "Hours" : "Amount",
       meta: { align: "right" },

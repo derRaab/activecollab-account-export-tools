@@ -59,6 +59,6 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
   - Not in the MVP: teams (empty); orphaned files (a simple list later).
 - **Phase 3 MVP is done and approved** (tested by the user with the real data, incl. PDF preview). Server in `src/server/`, UI in `src/web/`, details in docs/app.md. Possible next step: orphaned files list.
 - **Single executable** (`bun run build:exe`, smoke test `tests/exe.test.ts`): done and approved.
-- **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved; putting the sort in the URL is built and tested with the sample, waiting for the user's approval.
+- **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved, including the sort in the URL. Column ids are the header in lowercase words joined by hyphens (`?sort=-balance-due`): built and tested with the sample, waiting for the user's approval.
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
 - Work in small commits and stop for the user's approval when Phase 3 is done.

@@ -54,12 +54,15 @@ function emptyLast<T extends RowData>(columns: Columns<T>): Columns<T> {
   }) as Columns<T>;
 }
 
-/** `name` (ascending) or `-name` (descending) for one column; anything else is ignored. */
-export const SORT_PARAM_RE = /^-?[A-Za-z][A-Za-z0-9]{0,39}$/;
-export const parseSortParam = (v: unknown): string | undefined => (typeof v === "string" && SORT_PARAM_RE.test(v) ? v : undefined);
+/**
+ * `<column>` (ascending) or `-<column>` (descending); anything else is ignored. Column ids are the header in
+ * lowercase words joined by hyphens (`balance-due`, `open-tasks`).
+ */
+export const SORT_PARAM_RE = /^-?[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+export const parseSortParam = (v: unknown): string | undefined => (typeof v === "string" && v.length <= 40 && SORT_PARAM_RE.test(v) ? v : undefined);
 export function sortFromParam(v: unknown): SortingState | null {
   const p = parseSortParam(v);
-  return p ? [{ id: p.replace(/^-/, ""), desc: p.startsWith("-") }] : null;
+  return p ? [{ id: p.startsWith("-") ? p.slice(1) : p, desc: p.startsWith("-") }] : null;
 }
 export function sortToParam(sorting: SortingState): string | undefined {
   const s = sorting[0];

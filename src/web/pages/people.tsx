@@ -35,7 +35,7 @@ export function PeoplePage() {
       sortFn: "text",
     },
     { id: "email", accessorKey: "email", header: "Email", sortFn: "text" },
-    { id: "type", accessorFn: (r) => r.type ?? "", header: "Role", sortFn: "text" },
+    { id: "role", accessorFn: (r) => r.type ?? "", header: "Role", sortFn: "text" },
     {
       id: "company",
       accessorFn: (r) => r.company?.name ?? "",
@@ -50,7 +50,7 @@ export function PeoplePage() {
         ),
       sortFn: "text",
     },
-    { id: "refs", accessorKey: "refCount", header: "References", meta: { align: "right" }, cell: (c) => <span className="tabular-nums">{c.row.original.refCount}</span>, sortFn: "number" },
+    { id: "references", accessorKey: "refCount", header: "References", meta: { align: "right" }, cell: (c) => <span className="tabular-nums">{c.row.original.refCount}</span>, sortFn: "number" },
   ];
   return (
     <div className="max-w-6xl">
@@ -173,7 +173,7 @@ export function CompaniesPage() {
   const key = useKey();
   const cols: Columns<CompanyRow> = [
     {
-      id: "name",
+      id: "company",
       accessorKey: "name",
       header: "Company",
       cell: (c) => (
@@ -186,7 +186,7 @@ export function CompaniesPage() {
       ),
       sortFn: "text",
     },
-    { id: "users", accessorKey: "users", header: "People", meta: { align: "right" }, sortFn: "number" },
+    { id: "people", accessorKey: "users", header: "People", meta: { align: "right" }, sortFn: "number" },
     { id: "projects", accessorKey: "projects", header: "Projects", meta: { align: "right" }, sortFn: "number" },
   ];
   return (

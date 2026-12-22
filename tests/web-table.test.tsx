@@ -49,7 +49,9 @@ describe("DataTable sorting", () => {
   test("URL parameter: `name` ascending, `-name` descending, anything else ignored", () => {
     expect(sortFromParam("name")).toEqual([{ id: "name", desc: false }]);
     expect(sortFromParam("-total")).toEqual([{ id: "total", desc: true }]);
-    for (const bad of ["", "-", "--x", "a b", "x;y", "<b>", 5, null, "a".repeat(41)]) expect(sortFromParam(bad)).toBeNull();
+    expect(sortFromParam("-balance-due")).toEqual([{ id: "balance-due", desc: true }]);
+    expect(sortFromParam("open-tasks")).toEqual([{ id: "open-tasks", desc: false }]);
+    for (const bad of ["", "-", "--x", "a-", "a--b", "Total", "a b", "x;y", "<b>", 5, null, "a".repeat(41)]) expect(sortFromParam(bad)).toBeNull();
     expect(sortToParam([{ id: "on", desc: true }])).toBe("-on");
     expect(sortToParam([])).toBeUndefined();
   });

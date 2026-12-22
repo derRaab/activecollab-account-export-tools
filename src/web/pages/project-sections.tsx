@@ -91,12 +91,12 @@ export function ProjectFilesPage() {
       cell: (c) => <TargetLink t={{ type: "attachment", id: c.row.original.id, name: c.row.original.name }} />,
       sortFn: "text",
     },
-    { id: "where", accessorFn: (r) => r.parent?.name ?? "", header: "Attached to", cell: (c) => (c.row.original.parent ? <TargetLink t={c.row.original.parent} /> : "—"), sortFn: "text" },
-    { id: "by", accessorFn: (r) => r.created.by?.name ?? "", header: "Uploaded by", cell: (c) => <PersonLink p={c.row.original.created.by} />, sortFn: "text" },
-    { id: "on", accessorFn: (r) => unsetAsEmpty(r.created.on), header: "Date", cell: (c) => <span className="whitespace-nowrap">{dateTime(c.row.original.created.on)}</span>, sortFn: "number" },
+    { id: "attached-to", accessorFn: (r) => r.parent?.name ?? "", header: "Attached to", cell: (c) => (c.row.original.parent ? <TargetLink t={c.row.original.parent} /> : "—"), sortFn: "text" },
+    { id: "uploaded-by", accessorFn: (r) => r.created.by?.name ?? "", header: "Uploaded by", cell: (c) => <PersonLink p={c.row.original.created.by} />, sortFn: "text" },
+    { id: "date", accessorFn: (r) => unsetAsEmpty(r.created.on), header: "Date", cell: (c) => <span className="whitespace-nowrap">{dateTime(c.row.original.created.on)}</span>, sortFn: "number" },
     { id: "size", accessorKey: "size", header: "Size", meta: { align: "right" }, cell: (c) => <span className="whitespace-nowrap tabular-nums">{bytes(c.row.original.size)}</span>, sortFn: "number" },
     {
-      id: "dl",
+      id: "file",
       accessorFn: (r) => (r.available ? "Download" : "missing"),
       header: "File",
       sortFn: "text",
@@ -114,7 +114,7 @@ export function ProjectFilesPage() {
     <div className="space-y-6">
       <Card title={`Project files (${files.length})`}>{files.length ? <FileGrid files={files} /> : <Empty>No files in the project's Files section.</Empty>}</Card>
       <Card title={`Attachments of tasks and comments (${attachments.length})`}>
-        <DataTable data={attachments} columns={cols} initialSort={[{ id: "on", desc: true }]} empty="No attachments." />
+        <DataTable data={attachments} columns={cols} initialSort={[{ id: "date", desc: true }]} empty="No attachments." />
       </Card>
     </div>
   );

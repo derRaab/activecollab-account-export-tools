@@ -32,12 +32,12 @@ export function InvoicesPage() {
       ),
       sortFn: "text",
     },
-    { id: "company", accessorKey: "companyName", header: "Client", sortFn: "text" },
+    { id: "client", accessorKey: "companyName", header: "Client", sortFn: "text" },
     { id: "issued", accessorKey: "issuedOn", header: "Issued", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.issuedOn)}</span>, sortFn: "text" },
     { id: "due", accessorKey: "dueOn", header: "Due", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.dueOn)}</span>, sortFn: "text" },
     { id: "status", accessorKey: "status", header: "Status", cell: (c) => <Badge tone={INVOICE_TONE[c.row.original.status]}>{cap(c.row.original.status)}</Badge>, sortFn: "text" },
     { id: "total", accessorFn: (r) => num(r.total), header: "Total", meta: { align: "right" }, cell: (c) => amount(c.row.original.total), sortFn: "number" },
-    { id: "balance", accessorFn: (r) => num(r.balanceDue), header: "Balance due", meta: { align: "right" }, cell: (c) => amount(c.row.original.balanceDue), sortFn: "number" },
+    { id: "balance-due", accessorFn: (r) => num(r.balanceDue), header: "Balance due", meta: { align: "right" }, cell: (c) => amount(c.row.original.balanceDue), sortFn: "number" },
   ];
   return (
     <div className="max-w-6xl">
@@ -57,7 +57,7 @@ function Items({ items }: { items: InvoiceDetail["items"] }) {
     // Descriptions can contain markup in the export: converted to plain text.
     { id: "description", accessorFn: (i) => markupToText(i.description), header: "Description", cell: (c) => <span className="whitespace-pre-wrap">{c.getValue() as string}</span>, sortFn: "text" },
     { id: "quantity", accessorFn: (i) => Number(i.quantity), header: "Qty", meta: { align: "right" }, cell: (c) => <span className="tabular-nums">{c.row.original.quantity}</span>, sortFn: "number" },
-    { id: "unitCost", accessorFn: (i) => Number(i.unitCost), header: "Unit cost", meta: { align: "right" }, cell: (c) => amount(c.row.original.unitCost), sortFn: "number" },
+    { id: "unit-cost", accessorFn: (i) => Number(i.unitCost), header: "Unit cost", meta: { align: "right" }, cell: (c) => amount(c.row.original.unitCost), sortFn: "number" },
     { id: "discount", accessorFn: (i) => Number(i.discountRate) || undefined, header: "Discount", meta: { align: "right" }, cell: (c) => (Number(c.row.original.discountRate) ? `${c.row.original.discountRate} %` : "—"), sortFn: "number" },
     { id: "tax", accessorFn: tax, header: "Tax", meta: { align: "right" }, cell: (c) => (tax(c.row.original) !== undefined ? amount(String(c.row.original.firstTax)) : "—"), sortFn: "number" },
     { id: "total", accessorFn: (i) => Number(i.total), header: "Total", meta: { align: "right" }, cell: (c) => <span className="font-medium">{amount(c.row.original.total)}</span>, sortFn: "number" },
@@ -150,7 +150,7 @@ export function EstimatesPage() {
   const key = useKey();
   const cols: Columns<EstimateRow> = [
     {
-      id: "name",
+      id: "estimate",
       accessorKey: "name",
       header: "Estimate",
       cell: (c) => (
@@ -160,7 +160,7 @@ export function EstimatesPage() {
       ),
       sortFn: "text",
     },
-    { id: "company", accessorKey: "companyName", header: "Client", sortFn: "text" },
+    { id: "client", accessorKey: "companyName", header: "Client", sortFn: "text" },
     { id: "created", accessorFn: (r) => unsetAsEmpty(r.createdOn), header: "Created", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.createdOn)}</span>, sortFn: "number" },
     { id: "sent", accessorFn: (r) => unsetAsEmpty(r.sentOn), header: "Sent", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.sentOn)}</span>, sortFn: "number" },
     { id: "status", accessorKey: "status", header: "Status", cell: (c) => <Badge tone={ESTIMATE_TONE[c.row.original.status] ?? "gray"}>{cap(c.row.original.status)}</Badge>, sortFn: "text" },

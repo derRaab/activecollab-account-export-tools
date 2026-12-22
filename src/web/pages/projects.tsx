@@ -66,7 +66,7 @@ export function ProjectsPage() {
     { id: "category", accessorFn: (p) => name(lookups?.categories, p.categoryId), header: "Category", cell: (c) => <span className="text-slate-600">{(c.getValue() as string | undefined) ?? "—"}</span>, sortFn: "text" },
     { id: "leader", accessorFn: (p) => p.leader?.name, header: "Leader", cell: (c) => <PersonLink p={c.row.original.leader} />, sortFn: "text" },
     {
-      id: "open",
+      id: "open-tasks",
       accessorKey: "openTasks",
       header: "Open tasks",
       meta: { align: "right" },
@@ -77,7 +77,7 @@ export function ProjectsPage() {
       ),
       sortFn: "number",
     },
-    { id: "activity", accessorFn: (p) => unsetAsEmpty(p.lastActivity), header: "Last activity", cell: (c) => <span className="whitespace-nowrap text-slate-600">{date(c.row.original.lastActivity)}</span>, sortFn: "number" },
+    { id: "last-activity", accessorFn: (p) => unsetAsEmpty(p.lastActivity), header: "Last activity", cell: (c) => <span className="whitespace-nowrap text-slate-600">{date(c.row.original.lastActivity)}</span>, sortFn: "number" },
   ];
 
   const select = (value: number | undefined, onChange: (v: number | undefined) => void, all: string, options: { id: number; name: string }[] = []) => (
