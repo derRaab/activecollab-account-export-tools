@@ -322,8 +322,8 @@ function FolderBrowser({ onOpen, showSample }: { onOpen: (dir: string) => void; 
               <ul className="mt-3 max-h-96 overflow-auto rounded-md border border-slate-200">
                 {listing.dirs.length === 0 && <li className="px-3 py-2 text-sm text-slate-400">No subfolders.</li>}
                 {listing.dirs.map((d) => (
-                  <li key={d.path} className="flex items-center justify-between border-b border-slate-100 last:border-0">
-                    <button className="flex-1 px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={() => go(d.path)}>
+                  <li key={d.path} className={`flex items-center justify-between border-b border-slate-100 last:border-0 ${d.isExport ? "bg-indigo-50" : ""}`}>
+                    <button className={`flex-1 px-3 py-1.5 text-left text-sm ${d.isExport ? "hover:bg-indigo-100" : "hover:bg-slate-50"}`} onClick={() => go(d.path)}>
                       📁 {d.name}
                     </button>
                     {d.isExport && (
