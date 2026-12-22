@@ -58,6 +58,7 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
   - Security: render only `body_html` as HTML; everything else as text. Serve a strict Content-Security-Policy (no inline scripts, `img-src 'self'`, no remote requests). Serve files only through `attachments.local_path` / `project_files.local_path` (id lookup, never a path taken from the request), with `Content-Disposition`, `X-Content-Type-Options: nosniff`, and SVG/HTML served as downloads or sandboxed. Implement `/api/attachments/<id>/inline` (the importer rewrites inline images to it).
   - Not in the MVP: teams (empty); orphaned files (a simple list later).
 - **Phase 3 MVP is done and approved** (tested by the user with the real data, incl. PDF preview). Server in `src/server/`, UI in `src/web/`, details in docs/app.md. Possible next step: orphaned files list.
-- **Single executable** (`bun run build:exe`, smoke test `tests/exe.test.ts`): built and tested with the sample export, waiting for the user's approval.
+- **Single executable** (`bun run build:exe`, smoke test `tests/exe.test.ts`): done and approved.
+- **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved; putting the sort in the URL is built and tested with the sample, waiting for the user's approval.
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
 - Work in small commits and stop for the user's approval when Phase 3 is done.
