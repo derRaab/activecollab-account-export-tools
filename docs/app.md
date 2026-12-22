@@ -11,7 +11,7 @@ bun run dev                          # development: API with --watch on :4318, V
 bun run build:exe [--outfile <path>] [--target <bun-target>]   # single executable, default dist/activecollab-archive
 ```
 
-The start page lists recently opened exports and has a folder browser. Opening a folder checks it with `validateExportDir`. If it has no archive database yet, or the schema version changed, the server imports it in a worker (unzip, validate, import, count check), and the page opens once the import is done. **Re-import** rebuilds the database, and **Forget** removes the export from the list without touching any files.
+The start page explains what the app does. Until the first export is opened, it shows a three-step guide, and an **Open the sample export** button when `sample-export/` exists. Then it lists recently opened exports. Below is the folder browser, whose shortcuts (Home, `data/export`, `sample-export`) appear only for folders that exist. Opening a folder checks it with `validateExportDir`. If it has no archive database yet, or the schema version changed, the server imports it in a worker (unzip, validate, import, count check), and the page opens once the import is done. **Re-import** rebuilds the database, and **Forget** removes the export from the list without touching any files.
 
 The recent list is stored in `data/build/recent.json`. The server only opens databases that were opened through the app or that a URL names by key. It never scans `data/build`.
 

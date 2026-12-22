@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { DEFAULT_EXPORT_DIR, validateExportDir } from "../lib/export-dir";
+import { DEFAULT_EXPORT_DIR, REPO_ROOT, validateExportDir } from "../lib/export-dir";
 
 export interface DirListing {
   path: string;
@@ -13,19 +13,31 @@ export interface DirListing {
   dirs: { name: string; path: string; isExport: boolean }[];
   /** Listing failed (no permission, not a directory). */
   error: "not-found" | "not-readable" | null;
-  shortcuts: { label: string; path: string }[];
+  shortcuts: { kind: "home" | "default" | "sample"; label: string; path: string }[];
 }
 
 const MAX_DIRS = 2000;
+/** Where `bun run sample` writes the invented sample export. */
+export const SAMPLE_EXPORT_DIR = join(REPO_ROOT, "sample-export");
+
+const isDirectory = (p: string) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 /** List `input`, or `start` (e.g. the folder next to the last opened export), or the home folder. */
 export function listDir(input: string | null, start?: string | null): DirListing {
   const path = input && isAbsolute(input) ? resolve(input) : start && isAbsolute(start) ? resolve(start) : homedir();
   const parent = dirname(path) === path ? null : dirname(path);
-  const shortcuts = [
-    { label: "Home", path: homedir() },
-    { label: "Default export (data/export)", path: DEFAULT_EXPORT_DIR },
-  ];
+  // Shortcuts to folders that exist: the default export location, and the invented sample (`bun run sample`).
+  const shortcuts: DirListing["shortcuts"] = [
+    { kind: "home" as const, label: "Home", path: homedir() },
+    { kind: "default" as const, label: "Default export (data/export)", path: DEFAULT_EXPORT_DIR },
+    { kind: "sample" as const, label: "Sample export (invented data)", path: SAMPLE_EXPORT_DIR },
+  ].filter((s) => s.kind === "home" || isDirectory(s.path));
   const base = { path, parent, shortcuts };
   let isDir = false;
   try {

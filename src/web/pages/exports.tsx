@@ -1,6 +1,6 @@
 /** Choose an export: recently opened exports, plus a folder browser (directories only). */
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type DirListing, type ExportInfo } from "../api";
 import { dateTime } from "../format";
 import { Badge, buttonClass, Card, inputClass, primaryButtonClass } from "../components/ui";
@@ -18,6 +18,7 @@ export function ExportsPage() {
   const [exports, setExports] = useState<ExportInfo[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  const [sampleDir, setSampleDir] = useState<string | null>(null);
 
   const refresh = useCallback(() => api.exports().then((r) => setExports(r.exports)), []);
   useEffect(() => void refresh(), [refresh]);
@@ -50,15 +51,25 @@ export function ExportsPage() {
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
       <h1 className="text-2xl font-semibold text-slate-900">ActiveCollab archive</h1>
-      <p className="mt-1 text-slate-600">Choose an account export to browse. Everything stays on this computer: exports are opened read-only.</p>
+      <p className="mt-2 text-slate-700">
+        Browse a complete ActiveCollab account export offline: projects, tasks, discussions, notes, files, time records, expenses, invoices, estimates, people and
+        companies, with full-text search.
+      </p>
+      <p className="mt-1 text-sm text-slate-500">Everything stays on this computer. Exports are opened read-only, and the app makes no requests to the internet.</p>
 
       {problem && <div className="mt-6 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{problem}</div>}
+      {waitingFor && (
+        <div className="mt-6 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900" role="status">
+          <strong>Importing {exports?.find((e) => e.key === waitingFor)?.name ?? "the export"}…</strong> The first import unzips the project archives and builds a search
+          database. For a large account this can take a few minutes. The archive opens by itself when it's done.
+        </div>
+      )}
 
-      <Card title="Recent exports" className="mt-6">
+      {exports !== null && exports.length === 0 && <GettingStarted sampleDir={sampleDir} onOpen={(d) => void open(d)} busy={waitingFor !== null} />}
+
+      <Card title="Recent exports" className={`mt-6 ${exports !== null && exports.length === 0 ? "hidden" : ""}`}>
         {exports === null ? (
           <p className="text-sm text-slate-400">Loading…</p>
-        ) : exports.length === 0 ? (
-          <p className="text-sm text-slate-500">No exports opened yet. Pick an export folder below.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {exports.map((e) => (
@@ -104,20 +115,64 @@ export function ExportsPage() {
         )}
       </Card>
 
-      <FolderBrowser onOpen={open} busy={waitingFor !== null} />
+      <FolderBrowser onOpen={open} busy={waitingFor !== null} onSample={setSampleDir} />
     </div>
   );
 }
 
-function FolderBrowser({ onOpen, busy }: { onOpen: (dir: string) => void; busy: boolean }) {
+/** Shown until the first export has been opened. */
+function GettingStarted({ sampleDir, onOpen, busy }: { sampleDir: string | null; onOpen: (dir: string) => void; busy: boolean }) {
+  const step = (n: number, title: string, body: ReactNode) => (
+    <li className="flex gap-3">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{n}</span>
+      <div>
+        <div className="font-medium text-slate-900">{title}</div>
+        <div className="text-sm text-slate-600">{body}</div>
+      </div>
+    </li>
+  );
+  return (
+    <Card title="Get started" className="mt-6">
+      <ol className="space-y-4">
+        {step(1, "Get your account export", "The export of your ActiveCollab account. If it came as a ZIP file, unpack it first.")}
+        {step(
+          2,
+          "Find its folder below",
+          <>
+            An export folder contains <code>users.json</code>, <code>projects/</code> and <code>upload/</code>. Folders that look like an export get an{" "}
+            <strong>Open export</strong> link.
+          </>,
+        )}
+        {step(3, "Open it", "The first time, the app imports the export into a local search database. After that, it opens instantly and is listed here.")}
+      </ol>
+      <div className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-600">
+        {sampleDir ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>No export at hand? Try the app with the invented sample export.</span>
+            <button className={buttonClass} disabled={busy} onClick={() => onOpen(sampleDir)}>
+              Open the sample export
+            </button>
+          </div>
+        ) : (
+          <span>
+            No export at hand? In the repository, <code>bun run sample</code> creates an invented sample export to try the app with.
+          </span>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function FolderBrowser({ onOpen, busy, onSample }: { onOpen: (dir: string) => void; busy: boolean; onSample: (dir: string | null) => void }) {
   const [listing, setListing] = useState<DirListing | null>(null);
   const [typed, setTyped] = useState("");
   const go = useCallback((path?: string) => {
     void api.fs(path).then((l) => {
       setListing(l);
       setTyped(l.path);
+      onSample(l.shortcuts.find((s) => s.kind === "sample")?.path ?? null);
     });
-  }, []);
+  }, [onSample]);
   useEffect(() => go(), [go]);
 
   return (

@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importExport } from "../src/import/import";
@@ -290,5 +290,13 @@ describe("exports", () => {
     expect(inside.isExport).toBe(true);
     expect(inside.dirs).toEqual([]);
     expect(listDir(join(dir, "nope")).error).toBe("not-found");
+  });
+  test("folder browser shortcuts: Home always, the others only if their folder exists", () => {
+    const { shortcuts } = listDir(dir);
+    expect(shortcuts[0]?.kind).toBe("home");
+    for (const s of shortcuts.slice(1)) {
+      expect(["default", "sample"]).toContain(s.kind);
+      expect(statSync(s.path).isDirectory()).toBe(true);
+    }
   });
 });
