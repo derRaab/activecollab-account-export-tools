@@ -373,7 +373,7 @@ describe("exports", () => {
     const { shortcuts } = listDir(dir);
     expect(shortcuts[0]?.kind).toBe("home");
     for (const s of shortcuts.slice(1)) {
-      expect(["data", "default", "sample"]).toContain(s.kind);
+      expect(["data", "sample"]).toContain(s.kind);
       expect(statSync(s.path).isDirectory()).toBe(true);
     }
   });
