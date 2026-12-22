@@ -8,11 +8,26 @@ A local, read-only browser for an imported export. A Bun server on `127.0.0.1` s
 bun run app                          # build the UI, then serve on http://127.0.0.1:4318/
 bun run serve [--port n] [--export <dir>]   # serve the existing build; --export opens (and imports) that export at startup
 bun run dev                          # development: API with --watch on :4318, Vite on http://127.0.0.1:5173/
+bun run build:exe [--outfile <path>] [--target <bun-target>]   # single executable, default dist/activecollab-archive
 ```
 
 The start page lists recently opened exports and has a folder browser. Opening a folder checks it with `validateExportDir`. If it has no archive database yet, or the schema version changed, the server imports it in a worker (unzip, validate, import, count check), and the page opens once the import is done. **Re-import** rebuilds the database, and **Forget** removes the export from the list without touching any files.
 
 The recent list is stored in `data/build/recent.json`. The server only opens databases that were opened through the app or that a URL names by key. It never scans `data/build`.
+
+## Single executable
+
+`bun run build:exe` ([scripts/build-exe.ts](../scripts/build-exe.ts)) builds the app as one file with `bun build --compile`. The executable takes the same arguments as `bun run serve` (`--port`, `--export`) and needs neither Bun nor the repository. `--target` cross-compiles (for example `bun-linux-x64`, `bun-windows-x64`).
+
+How it is put together:
+
+- **UI:** `vite build` writes `dist/web`. The script then generates `dist/exe/main.ts`, which imports every file of `dist/web` with `type: "file"`, so they are embedded, and passes them to `runServer` ([src/server/main.ts](../src/server/main.ts)) as `staticFiles`. `createApp` serves them through the same code as `dist/web`: the same headers, cache rules and SPA fallback to `index.html`.
+- **Import worker:** `src/server/import-worker.ts` is a second entrypoint of the build, with `--root .`, so inside the executable the worker is `./src/server/import-worker.ts` (`COMPILED_WORKER_ENTRY` in `registry.ts`). From source, the worker is still resolved relative to `registry.ts`.
+- **Secret fields:** `scripts/config/secret-fields.json` is a static JSON import of `src/import/import.ts`, so it is bundled into the executable. To change the list, run `bun run analyze:secrets` and then rebuild.
+- **Data location:** `IS_COMPILED` (in `src/lib/export-dir.ts`) is true when the modules are in Bun's virtual file system. Then `REPO_ROOT` is the **folder that holds the executable**, not the working directory, so the app keeps `data/build/` (archive databases and `recent.json`) next to the executable, and the folder browser's default export is `data/export/` there. Move the executable together with its `data/` folder, or the recent list and databases are gone (opening an export again re-imports it). Databases from `bun run app` in the repository are not shared with the executable.
+- **Network:** unchanged. The executable binds to `127.0.0.1` only and makes no external requests.
+
+Smoke test: [tests/exe.test.ts](../tests/exe.test.ts) (part of `bun test`) builds the executable into a temporary folder, starts it from another working directory, opens a freshly generated sample export through the folder browser API, waits for the worker import, checks that the data lands next to the executable and that the secret fields were dropped, and requests every page and API route plus file downloads.
 
 ## URLs
 
@@ -48,8 +63,9 @@ Tests: [tests/server.test.ts](../tests/server.test.ts) (headers, Host/Origin che
 
 - [src/server/](../src/server/): `app.ts` (routes, static files), `queries.ts` (read-only SQL to JSON), `search.ts`, `files.ts`, `security.ts`, `registry.ts` (exports, databases, imports), `browse.ts` (folder browser), `import-worker.ts`.
 - [src/web/](../src/web/): `router.tsx` (route tree and loaders), `api.ts` (typed client, response types inferred from `queries.ts`), `pages/`, `components/`.
-- [scripts/serve.ts](../scripts/serve.ts), [scripts/dev.ts](../scripts/dev.ts).
+- `src/server/main.ts`: `runServer`, the startup shared by `scripts/serve.ts` and the executable.
+- [scripts/serve.ts](../scripts/serve.ts), [scripts/dev.ts](../scripts/dev.ts), [scripts/build-exe.ts](../scripts/build-exe.ts).
 
 ## Not in the MVP
 
-Teams (empty in the export), a list of orphaned uploads, and a single executable (`bun build --compile`; the import worker and `dist/web` would need to be embedded).
+Teams (empty in the export) and a list of orphaned uploads.
