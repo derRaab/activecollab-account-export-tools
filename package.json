@@ -14,7 +14,9 @@
     "analyze:integrity": "bun scripts/06-integrity.ts",
     "analyze:secrets": "bun scripts/07-secrets.ts",
     "analyze": "bun run analyze:inventory && bun run analyze:types && bun run analyze:keys && bun run analyze:structure && bun run analyze:relations && bun run analyze:integrity && bun run analyze:secrets",
-    "leak-check": "bun scripts/leak-check.ts"
+    "leak-check": "bun scripts/leak-check.ts",
+    "import": "bun scripts/import.ts",
+    "sample": "bun scripts/make-sample-export.ts"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
