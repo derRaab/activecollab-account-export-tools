@@ -60,7 +60,7 @@ export function ExportsPage() {
       {problem && <div className="mt-6 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{problem}</div>}
       {waitingFor && (
         <div className="mt-6 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900" role="status">
-          <strong>Importing {exports?.find((e) => e.key === waitingFor)?.name ?? "the export"}…</strong> The first import unzips the project archives and builds a search
+          <strong>Importing {exports?.find((e) => e.key === waitingFor)?.name ?? "the export"}…</strong> The first import reads the project archives and builds a search
           database. For a large account this can take a few minutes. The archive opens by itself when it's done.
         </div>
       )}
@@ -230,8 +230,8 @@ function FolderBrowser({ onOpen, busy, onSample }: { onOpen: (dir: string) => vo
             </ul>
           )}
           <p className="mt-3 text-xs text-slate-500">
-            An export folder contains <code>users.json</code>, <code>projects/</code> and <code>upload/</code>. Opening it for the first time unzips the project archives next to
-            themselves and builds the archive database. Nothing in the export is changed or deleted.
+            An export folder contains <code>users.json</code>, <code>projects/</code> and <code>upload/</code>. Opening it for the first time reads the project archives and builds
+            the archive database. Nothing in the export is written, changed or deleted.
           </p>
         </>
       )}

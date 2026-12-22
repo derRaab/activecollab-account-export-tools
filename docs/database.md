@@ -1,6 +1,6 @@
 # Archive database
 
-`bun run import [--export <dir>]` builds one SQLite file per export at `data/build/<exportKey>/archive.sqlite`. It first unzips project zips that haven't been unzipped yet (never overwriting anything), then validates and imports every record and finishes with a count check. The build goes to `archive.sqlite.tmp` and replaces the previous file atomically, so the import can be repeated at any time.
+`bun run import [--export <dir>]` builds one SQLite file per export at `data/build/<exportKey>/archive.sqlite`. It first checks the project zips, then reads the project JSON straight from them in memory (nothing is written to the export directory), validates and imports every record and finishes with a count check. The build goes to `archive.sqlite.tmp` and replaces the previous file atomically, so the import can be repeated at any time.
 
 ## Principles
 

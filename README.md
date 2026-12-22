@@ -50,7 +50,7 @@ Then click **Open the sample export** on the start page.
 
 ## What the app writes, and where
 
-- **The export folder stays read-only.** The one exception: on the first import, each project ZIP in `projects/` is unpacked into a new folder next to it. Nothing is overwritten or deleted.
+- **The export folder stays read-only.** The project ZIPs in `projects/` are read in memory, never unpacked, so nothing in the export folder is created, changed or deleted. (Folders that older versions unpacked next to the ZIPs are ignored. You can delete them yourself if you like.)
 - Everything else goes to `data/build/<exportKey>/`, mainly `archive.sqlite`, one database per export. `<exportKey>` is a hash of the export's path. To start over, use **Re-import** on the start page, or delete that folder.
 - `data/` is git-ignored, and the pre-commit hook refuses commits that contain anything from it or values from the export.
 
@@ -71,6 +71,7 @@ The executable contains the whole app and needs neither Bun nor this repository.
 | `bun run build:exe` | Build the single executable |
 | `bun run sample` | Create the invented sample export in `sample-export/` |
 | `bun run import [--export <dir>]` | Import an export from the command line (the app does this for you) |
+| `bun run check-zips [--export <dir>]` | Check every project ZIP (contents, sizes, checksums) without unpacking anything |
 | `bun run analyze [--export <dir>]` | Value-free structure reports about an export, written to `data/build/<exportKey>/reports` |
 | `bun run dev` | Development: API with reload plus Vite on http://127.0.0.1:5173/ |
 | `bun test`, `bun run typecheck`, `bun run leak-check` | Tests, type check, and the check for export values in files that would be committed |

@@ -12,9 +12,8 @@ Confidence: **observed** = true for every record of the analysed export. **Assum
   project_categories.json  project_labels.json  task_labels.json
   invoices.json  estimates.json
   projects/
-    <project-slug>-<projectId>.zip            # one zip per project
-    <project-slug>-<projectId>/               # created by `bun run unzip` (never overwritten)
-      <userId>-project-<projectId>-for-member-<memberId>/
+    <project-slug>-<projectId>.zip            # one zip per project, read in memory (never extracted)
+      <userId>-project-<projectId>-for-member-<memberId>/   # the zip's only folder
         project.json  signature.json
         task_lists.json  tasks.json  subtasks.json  assignees.json
         comments.json  reactions.json  attachments.json
@@ -29,7 +28,7 @@ Confidence: **observed** = true for every record of the analysed export. **Assum
 - Every JSON root is an array of records, except `project.json` and `signature.json`, which hold a single object.
 - Every key appears in every record of its file. There are no optional keys, and no keys that look like data (emails, ids, dates) used as object keys.
 - Zip file names start with a project slug, which can contain digits and customer names. The trailing number is the project id. Every zip holds exactly one inner folder whose `projectId` matches. No zip contains unsafe paths.
-- Each project zip contains the same 16 files.
+- Each project zip contains the same 16 files. The tools read them straight from the zip (central directory, stored or deflated members, size and CRC-32 checked) and never write to the export directory. `bun run check-zips` checks every zip. Zip64, multi-disk and encrypted zips are not supported and are reported as errors.
 
 ## Conventions
 
