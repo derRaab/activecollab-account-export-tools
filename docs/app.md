@@ -45,6 +45,8 @@ Every record has a stable URL under its export key (the hash of the export's abs
 | People (`user:<id>` or, for former users, `email:<email>`) | `/x/<key>/people[/<personKey>]` |
 | Companies | `/x/<key>/companies[/<id>]` |
 
+Every page with a table also takes `?sort=<column>` (ascending) or `?sort=-<column>` (descending), e.g. `/x/<key>/invoices?sort=-total`. The column is the table's column id. The task page has two tables and uses `sortTime` and `sortExpenses` instead. Without the parameter, or with an unknown column, the table uses its default order. Sorting replaces the current history entry instead of adding one, keeps the filters, and loads no data. `sort` is validated on the `/x/$key` route, so every page accepts it, and the projects loader ignores it.
+
 The API mirrors these under `/api/x/<key>/…` ([src/server/app.ts](../src/server/app.ts)). Files are served at `/api/x/<key>/(attachments|files)/<id>/(view|download)`, and inline images at `/api/x/<key>/attachments/<id>/inline`. The unkeyed `/api/attachments/<id>/inline`, which the importer writes into `body_html`, resolves against the export opened last. The API rewrites it to the keyed form when it returns `body_html`.
 
 ## Security
@@ -63,7 +65,7 @@ Tests: [tests/server.test.ts](../tests/server.test.ts) (headers, Host/Origin che
 
 - [src/server/](../src/server/): `app.ts` (routes, static files), `queries.ts` (read-only SQL to JSON), `search.ts`, `files.ts`, `security.ts`, `registry.ts` (exports, databases, imports), `browse.ts` (folder browser), `import-worker.ts`.
 - [src/web/](../src/web/): `router.tsx` (route tree and loaders), `api.ts` (typed client, response types inferred from `queries.ts`), `pages/`, `components/`.
-- Tables: every table uses `DataTable` ([src/web/components/table.tsx](../src/web/components/table.tsx)), sortable by each column with a click on its header (again to reverse, a third time for the original order). Text columns sort naturally, case-insensitive and locale-aware (`Ä` next to `A`, `Task 2` before `Task 10`), and number, amount and date columns numerically. Empty values and unset dates stay at the bottom. Sorting is per page view and not part of the URL. Test: [tests/web-table.test.tsx](../tests/web-table.test.tsx).
+- Tables: every table uses `DataTable` ([src/web/components/table.tsx](../src/web/components/table.tsx)), sortable by each column with a click on its header (again to reverse, a third time for the original order). Text columns sort naturally, case-insensitive and locale-aware (`Ä` next to `A`, `Task 2` before `Task 10`), and number, amount and date columns numerically. Empty values and unset dates stay at the bottom. The sort order is in the URL (see below). Test: [tests/web-table.test.tsx](../tests/web-table.test.tsx).
 - `src/server/main.ts`: `runServer`, the startup shared by `scripts/serve.ts` and the executable.
 - [scripts/serve.ts](../scripts/serve.ts), [scripts/dev.ts](../scripts/dev.ts), [scripts/build-exe.ts](../scripts/build-exe.ts).
 

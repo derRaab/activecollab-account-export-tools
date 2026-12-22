@@ -1,7 +1,7 @@
-/** Sorting of the shared DataTable (rendered to a string, sorted via initialSort). Invented data only. */
+/** Sorting of the shared table (rendered to a string with a given sort order) and its URL parameter. Invented data only. */
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
-import { DataTable, unsetAsEmpty, type Columns } from "../src/web/components/table";
+import { SortableTable, sortFromParam, sortToParam, unsetAsEmpty, type Columns } from "../src/web/components/table";
 
 interface Row {
   id: string;
@@ -25,7 +25,7 @@ const cols: Columns<Row> = [
   { id: "on", accessorFn: (r) => unsetAsEmpty(r.on), header: "Date", sortFn: "number" },
   { id: "plain", header: "", cell: () => "x" },
 ];
-const order = (id: string, desc: boolean) => [...renderToString(<DataTable data={rows} columns={cols} initialSort={[{ id, desc }]} />).matchAll(/\[(r\d)\]/g)].map((m) => m[1]);
+const order = (id: string, desc: boolean) => [...renderToString(<SortableTable data={rows} columns={cols} sorting={[{ id, desc }]} />).matchAll(/\[(r\d)\]/g)].map((m) => m[1]);
 
 describe("DataTable sorting", () => {
   test("text: natural, case-insensitive and locale-aware; empty values last in both directions", () => {
@@ -41,9 +41,16 @@ describe("DataTable sorting", () => {
     expect(order("on", false)).toEqual(["r3", "r6", "r1", "r7", "r4", "r2", "r5"]);
   });
   test("headers: sort buttons with aria-sort; columns without a value are not sortable", () => {
-    const html = renderToString(<DataTable data={rows} columns={cols} initialSort={[{ id: "amount", desc: true }]} />);
+    const html = renderToString(<SortableTable data={rows} columns={cols} sorting={[{ id: "amount", desc: true }]} />);
     expect(html.match(/<button/g)?.length).toBe(4);
     expect(html).toContain('aria-sort="descending"');
     expect(html).toMatch(/<th[^>]*text-right[^>]*>/);
+  });
+  test("URL parameter: `name` ascending, `-name` descending, anything else ignored", () => {
+    expect(sortFromParam("name")).toEqual([{ id: "name", desc: false }]);
+    expect(sortFromParam("-total")).toEqual([{ id: "total", desc: true }]);
+    for (const bad of ["", "-", "--x", "a b", "x;y", "<b>", 5, null, "a".repeat(41)]) expect(sortFromParam(bad)).toBeNull();
+    expect(sortToParam([{ id: "on", desc: true }])).toBe("-on");
+    expect(sortToParam([])).toBeUndefined();
   });
 });

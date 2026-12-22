@@ -6,9 +6,13 @@
  * - Empty values (`undefined`, `null`, `""`, `NaN`) stay at the bottom in both directions. Date accessors should
  *   map unset timestamps (0) with `unsetAsEmpty`.
  * - `meta: { align: "right" }` right-aligns a column (numbers, amounts).
+ * - The sort order is part of the URL (`?sort=name`, `?sort=-total` for descending), so sorted views are linkable.
+ *   A page with two tables gives each its own parameter (`sortParam`); the route must validate it (see router.tsx).
+ *   Without a parameter in the URL the table uses `initialSort`. `SortableTable` is the same table without the URL.
  */
 import { createSortedRowModel, rowSortingFeature, tableFeatures, useTable, type ColumnDef, type RowData, type SortFn, type SortingState, type TableFeatures } from "@tanstack/react-table";
-import { useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useMemo, type ReactNode } from "react";
 
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue> {
@@ -50,10 +54,55 @@ function emptyLast<T extends RowData>(columns: Columns<T>): Columns<T> {
   }) as Columns<T>;
 }
 
-export function DataTable<T extends RowData>({ data, columns, initialSort = [], footer, empty = "Nothing here." }: { data: T[]; columns: Columns<T>; initialSort?: SortingState; footer?: ReactNode; empty?: string }) {
-  const [sorting, setSorting] = useState<SortingState>(initialSort);
+/** `name` (ascending) or `-name` (descending) for one column; anything else is ignored. */
+export const SORT_PARAM_RE = /^-?[A-Za-z][A-Za-z0-9]{0,39}$/;
+export const parseSortParam = (v: unknown): string | undefined => (typeof v === "string" && SORT_PARAM_RE.test(v) ? v : undefined);
+export function sortFromParam(v: unknown): SortingState | null {
+  const p = parseSortParam(v);
+  return p ? [{ id: p.replace(/^-/, ""), desc: p.startsWith("-") }] : null;
+}
+export function sortToParam(sorting: SortingState): string | undefined {
+  const s = sorting[0];
+  return s ? `${s.desc ? "-" : ""}${s.id}` : undefined;
+}
+
+interface TableProps<T extends RowData> {
+  data: T[];
+  columns: Columns<T>;
+  footer?: ReactNode;
+  empty?: string;
+}
+
+/** Sortable table whose sort order lives in the URL search parameter `sortParam`. */
+export function DataTable<T extends RowData>({ initialSort = [], sortParam = "sort", ...props }: TableProps<T> & { initialSort?: SortingState; sortParam?: string }) {
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const navigate = useNavigate();
+  const ids = new Set(props.columns.map((c) => c.id));
+  const fromUrl = sortFromParam(search[sortParam]);
+  const sorting = fromUrl && ids.has(fromUrl[0]!.id) ? fromUrl : initialSort;
+  const setSorting = (next: SortingState) => {
+    const value = sortToParam(next);
+    void navigate({
+      to: ".",
+      search: ((s: Record<string, unknown>) => ({ ...s, [sortParam]: value === sortToParam(initialSort) ? undefined : value })) as never,
+      replace: true,
+      resetScroll: false,
+    });
+  };
+  return <SortableTable {...props} sorting={sorting} onSortingChange={setSorting} />;
+}
+
+/** The table itself, with controlled sorting (no router needed). */
+export function SortableTable<T extends RowData>({ data, columns, sorting, onSortingChange, footer, empty = "Nothing here." }: TableProps<T> & { sorting: SortingState; onSortingChange?: (s: SortingState) => void }) {
   const cols = useMemo(() => emptyLast(columns), [columns]);
-  const table = useTable({ features, columns: cols, data, state: { sorting }, onSortingChange: setSorting });
+  const table = useTable({
+    features,
+    columns: cols,
+    data,
+    state: { sorting },
+    enableMultiSort: false,
+    onSortingChange: (u) => onSortingChange?.(typeof u === "function" ? u(sorting) : u),
+  });
   if (!data.length) return <p className="py-6 text-center text-sm text-slate-400">{empty}</p>;
   return (
     <div className="overflow-x-auto">

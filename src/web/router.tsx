@@ -4,6 +4,7 @@
  */
 import { createRootRoute, createRoute, createRouter, notFound, redirect } from "@tanstack/react-router";
 import { api, ApiError } from "./api";
+import { parseSortParam } from "./components/table";
 import { RootLayout, NotFoundPage, ErrorPage } from "./components/layout";
 import { ExportLayout } from "./pages/export-layout";
 import { ExportsPage } from "./pages/exports";
@@ -52,6 +53,8 @@ const exportsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/expo
 const xRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/x/$key",
+  // Sort order of the page's table (components/table.tsx), valid on every page of an export.
+  validateSearch: (s: Record<string, unknown>): { sort?: string } => ({ sort: parseSortParam(s.sort) }),
   loader: async ({ params }) => {
     const state = await load(api.state(params.key));
     const lookups = state.info.status === "ready" || state.overview ? await api.lookups(params.key).catch(() => null) : null;
@@ -79,7 +82,7 @@ const projectsRoute = createRoute({
     label: int(s.label),
     company: int(s.company),
   }),
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search: { sort: _sort, ...filters } }) => filters,
   loader: ({ params, deps }) => load(api.projects(params.key, { ...deps, status: deps.status ?? "active" })),
   component: ProjectsPage,
 });
@@ -129,7 +132,12 @@ const projectExpensesRoute = createRoute({
   component: ProjectExpensesPage,
 });
 
-const taskRoute = createRoute({ getParentRoute: () => xRoute, path: "tasks/$taskId", loader: ({ params }) => load(api.task(params.key, num(params.taskId))), component: TaskPage });
+const taskRoute = createRoute({
+  getParentRoute: () => xRoute,
+  path: "tasks/$taskId",
+  // The task page has two tables, each with its own sort parameter.
+  validateSearch: (s: Record<string, unknown>): { sortTime?: string; sortExpenses?: string } => ({ sortTime: parseSortParam(s.sortTime), sortExpenses: parseSortParam(s.sortExpenses) }),
+  loader: ({ params }) => load(api.task(params.key, num(params.taskId))), component: TaskPage });
 const discussionRoute = createRoute({
   getParentRoute: () => xRoute,
   path: "discussions/$discussionId",

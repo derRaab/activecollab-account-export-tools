@@ -109,7 +109,7 @@ export function Comments({ comments }: { comments: Comment[] }) {
 const billable = (s: number) => <Badge tone={s === 0 ? "gray" : s === 3 ? "green" : "blue"} title="Assumed meaning: the export doesn't document these values">{BILLABLE[s] ?? `Status ${s}`}</Badge>;
 
 /** Time records or expenses. `money` formats expense values; time values are hours. */
-export function TrackedTable({ rows, kind, showParent = true }: { rows: Tracked[]; kind: "time" | "expenses"; showParent?: boolean }) {
+export function TrackedTable({ rows, kind, showParent = true, sortParam }: { rows: Tracked[]; kind: "time" | "expenses"; showParent?: boolean; sortParam?: string }) {
   const cols: Columns<Tracked> = [
     { id: "date", accessorFn: (r) => unsetAsEmpty(r.recordDate), header: "Date", cell: (c) => <span className="whitespace-nowrap">{day(c.row.original.recordDate)}</span>, sortFn: "number" },
     { id: "person", accessorFn: (r) => r.user?.name ?? "", header: "Person", cell: (c) => <PersonLink p={c.row.original.user} />, sortFn: "text" },
@@ -133,6 +133,7 @@ export function TrackedTable({ rows, kind, showParent = true }: { rows: Tracked[
       data={rows}
       columns={cols}
       initialSort={[{ id: "date", desc: true }]}
+      sortParam={sortParam}
       empty={kind === "time" ? "No time records." : "No expenses."}
       footer={
         <tr>

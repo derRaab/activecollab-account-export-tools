@@ -66,11 +66,11 @@ export function TaskPage() {
           {(t.timeRecords.length > 0 || t.expenses.length > 0) && (
             <>
               <Card title={`Time records (${t.timeRecords.length})`}>
-                <TrackedTable rows={t.timeRecords} kind="time" showParent={false} />
+                <TrackedTable rows={t.timeRecords} kind="time" showParent={false} sortParam="sortTime" />
               </Card>
               {t.expenses.length > 0 && (
                 <Card title={`Expenses (${t.expenses.length})`}>
-                  <TrackedTable rows={t.expenses} kind="expenses" showParent={false} />
+                  <TrackedTable rows={t.expenses} kind="expenses" showParent={false} sortParam="sortExpenses" />
                 </Card>
               )}
             </>
