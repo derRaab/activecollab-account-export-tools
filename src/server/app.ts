@@ -19,7 +19,12 @@ export interface AppOptions {
   registry: Registry;
   /** Built web app (dist/web). Optional in development, where Vite serves the UI. */
   staticDir?: string | null;
+  /** The built web app embedded in the single executable; takes precedence over `staticDir`. */
+  staticFiles?: StaticFiles | null;
 }
+
+/** Files of the built web app by URL path (`/index.html`, `/assets/…`) to a path `Bun.file` can read. */
+export type StaticFiles = ReadonlyMap<string, string>;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -35,7 +40,7 @@ const intParam = (u: URL, name: string): number | undefined => {
 
 type Handler = (m: string[], url: URL, req: Request) => Response | Promise<Response>;
 
-export function createApp({ registry, staticDir = null }: AppOptions) {
+export function createApp({ registry, staticDir = null, staticFiles = null }: AppOptions) {
   const uploadDirs = new Map<string, string>();
   const uploadDirOf = (key: string, db: NonNullable<ReturnType<Registry["db"]>>) => {
     let d = uploadDirs.get(key);
@@ -200,25 +205,34 @@ export function createApp({ registry, staticDir = null }: AppOptions) {
   ];
 
   const staticRoot = staticDir && existsSync(staticDir) ? realpathSync(staticDir) : null;
+  /** A file of the built app for a decoded URL path, or null. */
+  const findStatic: ((rel: string) => string | null) | null = staticFiles
+    ? (rel) => staticFiles.get(rel) ?? null
+    : staticRoot
+      ? (rel) => {
+          const abs = resolve(staticRoot, `.${rel}`);
+          if (!abs.startsWith(staticRoot + sep) || !existsSync(abs) || !statSync(abs).isFile()) return null;
+          const real = realpathSync(abs);
+          return real.startsWith(staticRoot + sep) ? real : null;
+        }
+      : null;
   const serveStatic = (pathname: string): Response => {
-    if (!staticRoot) return new Response("The web app is not built. Run `bun run app` (or `bun run dev` for development).", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (!findStatic) return new Response("The web app is not built. Run `bun run app` (or `bun run dev` for development).", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     let rel: string;
     try {
       rel = decodeURIComponent(pathname);
     } catch {
       return notFound();
     }
-    const abs = resolve(staticRoot, `.${rel}`);
-    if (abs.startsWith(staticRoot + sep) && existsSync(abs) && statSync(abs).isFile()) {
-      const real = realpathSync(abs);
-      if (real.startsWith(staticRoot + sep)) {
-        const immutable = rel.startsWith("/assets/");
-        return new Response(Bun.file(real), { headers: { "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache" } });
-      }
+    const found = findStatic(rel);
+    if (found) {
+      const immutable = rel.startsWith("/assets/");
+      return new Response(Bun.file(found), { headers: { "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache" } });
     }
     // Client-side routes get the app shell (record URLs can contain dots, e.g. people/email:a@b.example).
-    if (rel.startsWith("/assets/")) return notFound();
-    return new Response(Bun.file(join(staticRoot, "index.html")), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
+    const index = findStatic("/index.html");
+    if (rel.startsWith("/assets/") || !index) return notFound();
+    return new Response(Bun.file(index), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
   };
 
   async function handle(req: Request): Promise<Response> {
