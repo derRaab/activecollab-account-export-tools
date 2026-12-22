@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
 import { classifyString } from "../src/lib/classify";
-import { listSources, MissingUnzipError, readSource } from "../src/lib/sources";
+import { listSources, ProjectZipError, readSource } from "../src/lib/sources";
 import { isTechnicalKey } from "../src/lib/technical";
 import { walk } from "../src/lib/walk";
 
@@ -96,6 +96,18 @@ export function loadCommonWords(path = "/usr/share/dict/words"): Set<string> {
   return new Set(readFileSync(path, "utf8").split("\n").map((w) => w.trim().toLowerCase()).filter(Boolean));
 }
 
+/**
+ * Needles of an export: every JSON source (project JSON read from the zips in memory) plus the zip file names.
+ * Throws ProjectZipError if a project zip can't be read.
+ */
+export function exportNeedles(exportDir: string, commonWords: Set<string> = loadCommonWords()): Needles {
+  const roots: NeedleSource[] = listSources(exportDir).map((s) => ({ entity: s.entity, root: readSource(s) }));
+  // Zip file names contain project slugs: treat them as sensitive too.
+  const projectsDir = join(exportDir, "projects");
+  const zipNames = existsSync(projectsDir) ? readdirSync(projectsDir).filter((f) => f.toLowerCase().endsWith(".zip")).map((f) => f.replace(/-\d+\.zip$/i, "").replace(/[-_]+/g, " ")) : [];
+  return collectNeedles(roots, zipNames, commonWords);
+}
+
 export interface Hit {
   file: string;
   line: number;
@@ -143,20 +155,16 @@ async function main() {
     console.log("leak-check: no export directory found; nothing to compare against (skipped).");
     return;
   }
-  let roots: NeedleSource[];
+  let needles: Needles;
   try {
-    roots = listSources(exportDir).map((s) => ({ entity: s.entity, root: readSource(s) }));
+    needles = exportNeedles(exportDir);
   } catch (e) {
-    if (e instanceof MissingUnzipError) {
+    if (e instanceof ProjectZipError) {
       console.error(`leak-check: ${e.message}`);
       process.exit(2);
     }
     throw e;
   }
-  // Zip file names contain project slugs: treat them as sensitive too.
-  const projectsDir = join(exportDir, "projects");
-  const zipNames = existsSync(projectsDir) ? readdirSync(projectsDir).filter((f) => f.toLowerCase().endsWith(".zip")).map((f) => f.replace(/-\d+\.zip$/i, "").replace(/[-_]+/g, " ")) : [];
-  const needles = collectNeedles(roots, zipNames, loadCommonWords());
 
   const allowPath = join(REPO_ROOT, "scripts/config/leak-allowlist.json");
   const allow = new Set<string>(existsSync(allowPath) ? (JSON.parse(readFileSync(allowPath, "utf8")) as string[]) : []);

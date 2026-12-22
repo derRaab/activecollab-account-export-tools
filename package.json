@@ -6,7 +6,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "unzip": "bun scripts/00-unzip-projects.ts",
+    "check-zips": "bun scripts/00-check-zips.ts",
     "analyze:inventory": "bun scripts/01-inventory.ts",
     "analyze:types": "bun scripts/02-quicktype.ts",
     "analyze:keys": "bun scripts/03-key-check.ts",

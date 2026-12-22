@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findInnerFolder, listProjectZips, PROJECT_JSON_FILES, type InnerFolder } from "./zip";
+import { listProjectZips, openProjectZip, PROJECT_JSON_FILES, type InnerFolder } from "./zip";
+import { readZipEntry, ZipError, type ZipEntry } from "./zip-reader";
 
 export type SourceKind = "top" | "project" | "upload-index";
 
@@ -10,16 +11,23 @@ export interface Source {
   /** Entity name derived from the generic file name, e.g. `tasks`. */
   entity: string;
   kind: SourceKind;
+  /** The JSON file, or for project sources the zip that holds `entry`. */
   path: string;
+  /** Project sources: the member inside the zip at `path`. */
+  entry?: ZipEntry;
   projectId?: number;
   inner?: InnerFolder;
 }
 
 const SAFE_FILE_NAME = /^[a-z_]+\.json$/;
 
-export class MissingUnzipError extends Error {}
+/** Project zips that can't be read. The message lists project ids and problem codes only. */
+export class ProjectZipError extends Error {}
 
-/** All JSON sources of an export. Project sources come from the unzipped sibling folders. */
+/**
+ * All JSON sources of an export. Project sources are members of the project zips, read in memory.
+ * Throws ProjectZipError if a project zip can't be used (see `openProjectZip`).
+ */
 export function listSources(exportDir: string): Source[] {
   const sources: Source[] = [];
   let unnamed = 0;
@@ -36,41 +44,49 @@ export function listSources(exportDir: string): Source[] {
   const idx = join(exportDir, "upload/files_index.json");
   if (existsSync(idx)) sources.push({ label: "upload/files_index.json", entity: "files_index", kind: "upload-index", path: idx });
 
-  const { zips } = listProjectZips(exportDir);
-  const missing: number[] = [];
+  const { zips, duplicateIds } = listProjectZips(exportDir);
+  const failed: string[] = [];
   for (const z of zips) {
-    const found = findInnerFolder(z.folderPath);
-    if (!found) {
-      missing.push(z.projectId);
+    if (duplicateIds.includes(z.projectId)) {
+      failed.push(`${z.projectId} (duplicate-project-id)`);
+      continue;
+    }
+    const o = openProjectZip(z);
+    if (o.failure) {
+      failed.push(`${z.projectId} (${o.failure})`);
       continue;
     }
     for (const f of PROJECT_JSON_FILES) {
-      const p = join(found.path, f);
-      if (!existsSync(p)) continue; // reported by the unzip check
+      const entry = o.members.get(f);
+      if (!entry) continue; // reported by checkProjectZips
       sources.push({
         label: `project#${z.projectId}/${f}`,
         entity: f.replace(/\.json$/, ""),
         kind: "project",
-        path: p,
+        path: z.zipPath,
+        entry,
         projectId: z.projectId,
-        inner: found.inner,
+        inner: o.inner ?? undefined,
       });
     }
   }
-  if (missing.length) {
-    throw new MissingUnzipError(`${missing.length} project zip(s) not unzipped (project ids: ${missing.join(", ")}). Run \`bun run unzip\` first.`);
-  }
+  if (failed.length) throw new ProjectZipError(`${failed.length} project zip(s) can't be read (project ids: ${failed.join(", ")}). Run \`bun run check-zips\` for details.`);
   return sources;
+}
+
+/** The bytes of a source. Errors name the label and a technical code only. */
+export function readSourceBytes(s: Source): Uint8Array {
+  try {
+    return s.entry ? readZipEntry(s.path, s.entry) : readFileSync(s.path);
+  } catch (e) {
+    throw new Error(`${s.label}: cannot read ${s.entry ? `zip member${e instanceof ZipError ? ` (${e.code})` : ""}` : "file"}`);
+  }
 }
 
 /** Parse a source as JSON. Errors name the label only. */
 export function readSource(s: Source): unknown {
-  let text: string;
-  try {
-    text = readFileSync(s.path, "utf8");
-  } catch {
-    throw new Error(`${s.label}: cannot read file`);
-  }
+  // ignoreBOM keeps a BOM in the text (like readFileSync), so JSON.parse still flags it.
+  const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(readSourceBytes(s));
   try {
     return JSON.parse(text);
   } catch (e) {

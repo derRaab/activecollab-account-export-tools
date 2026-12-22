@@ -1,5 +1,7 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+/** Project zips: names, member validation and in-memory access. Nothing is ever extracted. */
+import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
+import { readZipEntries, readZipEntry, ZipError, type ZipEntry, type ZipErrorCode } from "./zip-reader";
 
 /** The JSON files each project zip contains. */
 export const PROJECT_JSON_FILES = [
@@ -76,18 +78,9 @@ export function validateMembers(members: string[], expectedProjectId: number): {
   return { problems: [...problems], inner };
 }
 
-/** List member names of a zip using the system `unzip` (no extraction). */
-export function listZipMembers(zipPath: string): string[] {
-  const r = Bun.spawnSync(["unzip", "-Z1", zipPath], { stdout: "pipe", stderr: "pipe" });
-  if (r.exitCode !== 0) throw new Error(`unzip -Z1 failed (exit ${r.exitCode})`);
-  return r.stdout.toString().split("\n").filter(Boolean);
-}
-
 export interface ProjectZip {
   projectId: number;
   zipPath: string;
-  /** Sibling folder the zip is extracted into: `projects/<name>/`. */
-  folderPath: string;
 }
 
 /** Enumerate project zips. Zips whose name has no trailing id are counted, not listed. */
@@ -102,7 +95,7 @@ export function listProjectZips(exportDir: string): { zips: ProjectZip[]; unpars
       unparseable++;
       continue;
     }
-    zips.push({ projectId, zipPath: join(dir, name), folderPath: join(dir, name.replace(/\.zip$/i, "")) });
+    zips.push({ projectId, zipPath: join(dir, name) });
   }
   const seen = new Map<number, number>();
   for (const z of zips) seen.set(z.projectId, (seen.get(z.projectId) ?? 0) + 1);
@@ -110,40 +103,96 @@ export function listProjectZips(exportDir: string): { zips: ProjectZip[]; unpars
   return { zips, unparseable, duplicateIds };
 }
 
-export type UnzipOutcome = "unzipped" | "skipped" | "failed";
+/** Why a project zip can't be used at all. Value-free. */
+export type ZipFailure = ZipErrorCode | "unsafe-path" | "duplicate-member" | "no-inner-folder";
 
-/**
- * Extract a zip into its sibling folder. Never overwrites: if the folder exists, skip.
- * Extracts into a temporary sibling (`.<name>.partial`, owned by this tool) and renames it into place.
- */
-export function unzipProject(z: ProjectZip): { outcome: UnzipOutcome; problems: ZipProblem[] | string[] } {
-  if (existsSync(z.folderPath)) return { outcome: "skipped", problems: [] };
-  const members = listZipMembers(z.zipPath);
-  const { problems } = validateMembers(members, z.projectId);
-  if (problems.includes("unsafe-path")) return { outcome: "failed", problems };
-  const partial = join(z.folderPath, "..", `.${basename(z.folderPath)}.partial`);
-  if (existsSync(partial)) rmSync(partial, { recursive: true, force: true }); // leftover from an interrupted run of this tool
-  mkdirSync(partial);
-  const r = Bun.spawnSync(["unzip", "-q", "-n", z.zipPath, "-d", partial], { stdout: "ignore", stderr: "ignore" });
-  if (r.exitCode !== 0) {
-    rmSync(partial, { recursive: true, force: true });
-    return { outcome: "failed", problems: [`unzip-exit-${r.exitCode}`] };
-  }
-  if (existsSync(z.folderPath)) {
-    rmSync(partial, { recursive: true, force: true });
-    return { outcome: "skipped", problems: [] };
-  }
-  renameSync(partial, z.folderPath);
-  return { outcome: "unzipped", problems };
+export interface OpenedProjectZip {
+  /** Set when the zip can't be used; then `members` is empty. */
+  failure: ZipFailure | null;
+  problems: ZipProblem[];
+  inner: InnerFolder | null;
+  /** Project JSON files present in the inner folder, by file name. */
+  members: Map<string, ZipEntry>;
 }
 
-/** Find the inner `<userId>-project-<projectId>-for-member-<memberId>` folder of an extracted project. */
-export function findInnerFolder(folderPath: string): { path: string; inner: InnerFolder } | null {
-  if (!existsSync(folderPath) || !statSync(folderPath).isDirectory()) return null;
-  const candidates = readdirSync(folderPath)
-    .map((n) => ({ n, inner: parseInnerFolder(n) }))
-    .filter((c): c is { n: string; inner: InnerFolder } => c.inner !== null);
-  if (candidates.length !== 1) return null;
-  const c = candidates[0]!;
-  return { path: join(folderPath, c.n), inner: c.inner };
+/**
+ * Read a project zip's central directory (no extraction) and locate its 16 JSON members.
+ * Unsafe or duplicate member names and a missing `<u>-project-<p>-for-member-<m>/` folder make it unusable;
+ * other problems (missing or unexpected members, id mismatch) are only reported.
+ */
+export function openProjectZip(z: ProjectZip): OpenedProjectZip {
+  const fail = (failure: ZipFailure, problems: ZipProblem[] = []): OpenedProjectZip => ({ failure, problems, inner: null, members: new Map() });
+  let entries: ZipEntry[];
+  try {
+    entries = readZipEntries(z.zipPath);
+  } catch (e) {
+    if (e instanceof ZipError) return fail(e.code);
+    throw e;
+  }
+  const names = entries.map((e) => e.name);
+  const { problems } = validateMembers(names, z.projectId);
+  if (problems.includes("unsafe-path")) return fail("unsafe-path", problems);
+  if (new Set(names).size !== names.length) return fail("duplicate-member", problems);
+  const tops = [...new Set(names.map((n) => n.split("/")[0] ?? ""))].map((n) => ({ n, inner: parseInnerFolder(n) })).filter((c) => c.inner !== null);
+  if (tops.length !== 1) return fail("no-inner-folder", problems);
+  const top = tops[0]!;
+  const files = new Set<string>(PROJECT_JSON_FILES);
+  const members = new Map<string, ZipEntry>();
+  for (const e of entries) {
+    const rest = e.name.startsWith(`${top.n}/`) ? e.name.slice(top.n.length + 1) : null;
+    if (rest !== null && files.has(rest)) members.set(rest, e);
+  }
+  return { failure: null, problems, inner: top.inner, members };
+}
+
+export interface ZipCheckSummary {
+  zips: number;
+  ok: number;
+  failed: number;
+  unparseable: number;
+  /** Project id + problem codes, value-free. */
+  messages: string[];
+  /** Project ids of usable zips that lack some of the 16 JSON files. */
+  incomplete: number[];
+}
+
+/**
+ * Check every project zip without extracting anything. With `readData`, also decompresses each JSON member
+ * and verifies its size and CRC-32.
+ */
+export function checkProjectZips(exportDir: string, opts: { readData?: boolean } = {}): ZipCheckSummary {
+  const { zips, unparseable, duplicateIds } = listProjectZips(exportDir);
+  const s: ZipCheckSummary = { zips: zips.length, ok: 0, failed: 0, unparseable, messages: [], incomplete: [] };
+  for (const z of zips) {
+    if (duplicateIds.includes(z.projectId)) {
+      s.failed++;
+      s.messages.push(`project#${z.projectId}: failed (duplicate project id in zip names)`);
+      continue;
+    }
+    const o = openProjectZip(z);
+    let failure: string | null = o.failure;
+    if (!failure && opts.readData) {
+      for (const [f, e] of o.members) {
+        try {
+          readZipEntry(z.zipPath, e);
+        } catch (err) {
+          if (!(err instanceof ZipError)) throw err;
+          failure = `${f}: ${err.code}`;
+          break;
+        }
+      }
+    }
+    if (failure) s.failed++;
+    else s.ok++;
+    if (failure || o.problems.length) s.messages.push(`project#${z.projectId}: ${failure ? `failed (${failure})` : "ok"}${o.problems.length ? ` [${o.problems.join(", ")}]` : ""}`);
+    if (!o.failure && o.members.size < PROJECT_JSON_FILES.length) s.incomplete.push(z.projectId);
+  }
+  return s;
+}
+
+export function formatZipCheck(s: ZipCheckSummary): string {
+  const lines = [...s.messages.map((m) => `  ${m}`), `zips: ${s.zips} project zip(s): ${s.ok} ok, ${s.failed} failed.`];
+  if (s.unparseable) lines.push(`zips: ${s.unparseable} zip(s) without a trailing project id were ignored.`);
+  if (s.incomplete.length) lines.push(`zips: missing JSON files (project ids): ${s.incomplete.join(", ")}`);
+  return lines.join("\n");
 }

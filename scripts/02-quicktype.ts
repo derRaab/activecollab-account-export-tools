@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildDirFor, REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
-import { listSources, readSource, recordsOf, type Source } from "../src/lib/sources";
+import { listSources, readSource, readSourceBytes, recordsOf, type Source } from "../src/lib/sources";
 
 const QUICKTYPE = join(REPO_ROOT, "node_modules/.bin/quicktype");
 const CONCURRENCY = 8;
@@ -75,6 +75,10 @@ async function main() {
     if (paths.size) {
       src = join(inputDir, `${fileId(s)}.json`);
       writeFileSync(src, JSON.stringify(Array.isArray(root) ? records : records[0]));
+    } else if (s.entry) {
+      // Project sources live inside a zip: hand quicktype a copy in the build directory.
+      src = join(inputDir, `${fileId(s)}.json`);
+      writeFileSync(src, readSourceBytes(s));
     }
     jobs.push({ label: s.label, src, out: join(typesDir, "sources", `${fileId(s)}.ts`), top: pascal(s.entity) });
   }

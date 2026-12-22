@@ -1,5 +1,6 @@
 /**
  * Import an export directory into one SQLite file with full-text search.
+ * Project JSON is read from the zips in memory: nothing is written to the export directory.
  * Repeatable: builds into a temporary file and replaces the previous database atomically.
  * Output is value-free (tables, key paths, counts).
  */
@@ -9,7 +10,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import secretFieldList from "../../scripts/config/secret-fields.json";
 import { buildDirFor, exportKey } from "../lib/export-dir";
 import { listSources, readSource, recordsOf } from "../lib/sources";
-import { unzipAll, type UnzipSummary } from "../lib/unzip";
+import { checkProjectZips, type ZipCheckSummary } from "../lib/zip";
 import { jsonType } from "../lib/walk";
 import { checkCounts, type CountCheck } from "./verify";
 import { columnsFor, ENTITIES, ENTITY_BY_NAME, type EntityDef } from "./entities";
@@ -49,7 +50,7 @@ interface Row {
 
 export interface ImportResult {
   dbPath: string;
-  unzip: UnzipSummary;
+  zips: ZipCheckSummary;
   tables: Record<string, number>;
   rejected: number;
   issues: { entity: string; path: string; kind: string; expected?: string; actual?: string; count: number }[];
@@ -70,7 +71,7 @@ export function importExport(exportDir: string, opts: ImportOptions = {}): Impor
   exportDir = resolve(exportDir);
   const dbPath = opts.dbPath ?? dbPathFor(exportDir);
   const secretFields = opts.secretFields ?? loadSecretFields();
-  const unzip = unzipAll(exportDir);
+  const zips = checkProjectZips(exportDir);
   const uploadDir = join(exportDir, "upload");
 
   // Load everything (the export is small enough to hold in memory).
@@ -411,7 +412,7 @@ export function importExport(exportDir: string, opts: ImportOptions = {}): Impor
   const check = checkCounts(exportDir, dbPath);
   return {
     dbPath,
-    unzip,
+    zips,
     tables,
     rejected,
     issues: [...issues.values()].map(({ first_source: _s, first_index: _i, ...rest }) => rest),

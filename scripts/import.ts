@@ -1,7 +1,7 @@
-/** `bun run import [--export <dir>]`: unzip (if needed), import into SQLite, check counts. Prints counts and key paths only. */
+/** `bun run import [--export <dir>]`: check the project zips, import into SQLite (reading the zips in memory), check counts. Prints counts and key paths only. */
 import { mdTable } from "../src/lib/report";
 import { resolveExportDir, validateExportDir } from "../src/lib/export-dir";
-import { formatUnzipSummary } from "../src/lib/unzip";
+import { formatZipCheck } from "../src/lib/zip";
 import { importExport } from "../src/import/import";
 import { relative } from "node:path";
 
@@ -12,7 +12,7 @@ if (!check.ok) {
   process.exit(1);
 }
 const r = importExport(exportDir);
-console.log(formatUnzipSummary(r.unzip));
+console.log(formatZipCheck(r.zips));
 console.log(`\nimport: ${relative(process.cwd(), r.dbPath)} in ${r.ms} ms`);
 console.log(`\nValidation issues (${r.issues.length} distinct):`);
 console.log(r.issues.length ? mdTable(["entity", "path", "kind", "expected", "actual", "count"], r.issues.map((i) => [i.entity, i.path, i.kind, i.expected ?? "", i.actual ?? "", i.count])) : "none");

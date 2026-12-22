@@ -1,11 +1,12 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importExport, safeLocation, type ImportResult } from "../src/import/import";
-import { listProjectZips, findInnerFolder } from "../src/lib/zip";
-import { unzipAll } from "../src/lib/unzip";
+import { listProjectZips } from "../src/lib/zip";
+import { readZipEntries, readZipEntry } from "../src/lib/zip-reader";
+import { makeZip } from "./zip-writer";
 import { makeSampleExport } from "../scripts/make-sample-export";
 
 const SECRETS = new Set(["invoices.hash", "estimates.hash", "attachments.download_url", "attachments.preview_url", "attachments.thumbnail_url", "files.download_url", "files.preview_url", "files.thumbnail_url"]);
@@ -15,10 +16,27 @@ let exportDir: string;
 let dbPath: string;
 let result: ImportResult;
 let db: Database;
+let exportBefore: string[];
+
+/** Every path below a directory with its size and modification time. */
+function snapshot(root: string): string[] {
+  const out: string[] = [];
+  const visit = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      const st = statSync(p);
+      out.push(`${p.slice(root.length)} ${st.size} ${st.mtimeMs}`);
+      if (e.isDirectory()) visit(p);
+    }
+  };
+  visit(root);
+  return out.sort();
+}
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "ac-import-test-"));
   exportDir = makeSampleExport(join(dir, "export"));
+  exportBefore = snapshot(exportDir);
   dbPath = join(dir, "archive.sqlite");
   result = importExport(exportDir, { dbPath, secretFields: SECRETS });
   db = new Database(dbPath, { readonly: true });
@@ -36,6 +54,19 @@ describe("import of the sample export", () => {
     expect(result.issues).toEqual([]);
     expect(result.rejected).toBe(0);
     expect(n("SELECT COUNT(*) AS n FROM projects")).toBe(3);
+    expect(result.zips).toMatchObject({ zips: 3, ok: 3, failed: 0, incomplete: [] });
+  });
+  test("reads the project zips in memory: the export directory is unchanged", () => {
+    expect(snapshot(exportDir)).toEqual(exportBefore);
+  });
+  test.skipIf(!Bun.which("unzip"))("raw JSON equals the zip contents (system unzip as an independent reader)", () => {
+    const z = listProjectZips(exportDir).zips[0]!;
+    const member = readZipEntries(z.zipPath).find((e) => e.name.endsWith("/tasks.json"))!.name;
+    const r = Bun.spawnSync(["unzip", "-p", z.zipPath, member], { stdout: "pipe" });
+    const expected = (JSON.parse(r.stdout.toString()) as { id: number }[]).sort((a, b) => a.id - b.id);
+    const ids = expected.map((t) => t.id);
+    const raw = db.query(`SELECT raw FROM tasks WHERE id IN (${ids.join(",")}) ORDER BY id`).all() as { raw: string }[];
+    expect(raw.map((x) => JSON.parse(x.raw))).toEqual(expected);
   });
   test("secrets are neither columns nor in raw JSON", () => {
     expect(n("SELECT COUNT(*) AS n FROM pragma_table_info('invoices') WHERE name = 'hash'")).toBe(0);
@@ -72,7 +103,7 @@ describe("import of the sample export", () => {
   test("import is repeatable", () => {
     const again = importExport(exportDir, { dbPath, secretFields: SECRETS });
     expect(again.tables).toEqual(result.tables);
-    expect(again.unzip.skipped).toBe(3);
+    expect(again.zips.ok).toBe(3);
   });
 });
 
@@ -93,20 +124,23 @@ describe("import of a tampered export", () => {
   let tdb: Database;
   beforeAll(() => {
     const ex = makeSampleExport(join(dir, "tampered"));
-    unzipAll(ex);
+    // Rewrite the first project zip with tampered members.
     const z = listProjectZips(ex).zips[0]!;
-    const inner = findInnerFolder(z.folderPath)!.path;
-    const att = JSON.parse(readFileSync(join(inner, "attachments.json"), "utf8"));
+    const members = new Map(readZipEntries(z.zipPath).map((e) => [e.name.split("/").pop()!, { name: e.name, data: readZipEntry(z.zipPath, e) }]));
+    const json = (f: string) => JSON.parse(new TextDecoder().decode(members.get(f)!.data));
+    const put = (f: string, v: unknown) => (members.get(f)!.data = new TextEncoder().encode(JSON.stringify(v)));
+    const att = json("attachments.json");
     att[0].location = "../../../etc/passwd";
     att[0].api_token = "invented-secret";
     att[0].unexpected_field = { nested: true };
     att[0].size = "large";
     delete att[0].md5;
-    writeFileSync(join(inner, "attachments.json"), JSON.stringify(att));
-    const tasks = JSON.parse(readFileSync(join(inner, "tasks.json"), "utf8"));
+    put("attachments.json", att);
+    const tasks = json("tasks.json");
     tasks.push({ ...tasks[0] }); // duplicate id
     tasks.push("not an object");
-    writeFileSync(join(inner, "tasks.json"), JSON.stringify(tasks));
+    put("tasks.json", tasks);
+    writeFileSync(z.zipPath, makeZip([...members.values()].filter((m) => !m.name.endsWith("/"))));
     const p = join(dir, "tampered.sqlite");
     t = importExport(ex, { dbPath: p, secretFields: SECRETS });
     tdb = new Database(p, { readonly: true });

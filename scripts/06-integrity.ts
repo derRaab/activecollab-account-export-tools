@@ -9,7 +9,7 @@ import { looksLikeUnixSeconds } from "../src/lib/classify";
 import { buildDirFor, resolveExportDir } from "../src/lib/export-dir";
 import { loadExport } from "../src/lib/load";
 import { bump, mdTable, writeReport } from "../src/lib/report";
-import { listSources } from "../src/lib/sources";
+import { listSources, readSourceBytes } from "../src/lib/sources";
 import { walk } from "../src/lib/walk";
 
 const MOJIBAKE = /Ã[\u0080-¿]|â€[\u0080-¿‘-„™]|Â[ -¿]/;
@@ -47,7 +47,7 @@ function main() {
   const textIssues = new Map<string, { replacementChar: number; mojibake: number; control: number }>();
   for (const s of listSources(exportDir)) {
     enc.files++;
-    const e = encodingIssues(readFileSync(s.path));
+    const e = encodingIssues(readSourceBytes(s));
     if (!e.validUtf8) enc.invalidUtf8.push(s.label);
     if (e.bom) enc.bom.push(s.label);
   }

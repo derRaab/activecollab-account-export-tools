@@ -1,4 +1,4 @@
-/** Worker that runs one import (unzip, validate, import, count check). Posts `{ ok }` only, no values. */
+/** Worker that runs one import (zip check, validate, import, count check). Posts `{ ok }` only, no values. */
 import { importExport } from "../import/import";
 
 declare const self: Worker;

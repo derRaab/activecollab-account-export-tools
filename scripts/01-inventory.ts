@@ -3,7 +3,7 @@ import { readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { buildDirFor, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
 import { bump, mdTable, writeReport } from "../src/lib/report";
-import { findInnerFolder, listProjectZips, listZipMembers, validateMembers } from "../src/lib/zip";
+import { listProjectZips, openProjectZip } from "../src/lib/zip";
 
 const exportDir = resolveExportDir();
 const buildDir = buildDirFor(exportDir);
@@ -64,18 +64,23 @@ const { zips, unparseable, duplicateIds } = listProjectZips(exportDir);
 const zipProblems = new Map<string, number>();
 const userIds = new Set<number>();
 const memberIds = new Set<number>();
-let unzipped = 0;
+let unreadable = 0;
 let zipBytes = 0;
 for (const z of zips) {
   zipBytes += statSync(z.zipPath).size;
-  const { problems, inner } = validateMembers(listZipMembers(z.zipPath), z.projectId);
+  const { failure, problems, inner } = openProjectZip(z);
+  if (failure) {
+    unreadable++;
+    bump(zipProblems, `failed: ${failure}`);
+  }
   for (const p of problems) bump(zipProblems, p);
   if (inner) {
     userIds.add(inner.userId);
     memberIds.add(inner.memberId);
   }
-  if (findInnerFolder(z.folderPath)) unzipped++;
 }
+// Entries in projects/ other than zips (e.g. folders extracted by older versions of these tools) are ignored.
+const otherProjectEntries = readdirSync(join(exportDir, "projects")).filter((n) => !n.toLowerCase().endsWith(".zip") && n !== ".DS_Store").length;
 
 const data = {
   exportDirValid: check,
@@ -95,7 +100,8 @@ const data = {
     zipBytes,
     unparseableZipNames: unparseable,
     duplicateProjectIds: duplicateIds,
-    unzipped,
+    unreadable,
+    otherEntriesIgnored: otherProjectEntries,
     zipProblems: Object.fromEntries(zipProblems),
     distinctUserIdsInFolderNames: userIds.size,
     distinctMemberIdsInFolderNames: memberIds.size,
@@ -113,7 +119,7 @@ const md = [
   "\nFile name shapes (without extension):\n",
   mdTable(["shape", "files"], [...shapeCounts].map(([s, n]) => [s, n])),
   "\n## projects/\n",
-  `${zips.length} zips (${zipBytes} bytes), ${unzipped} unzipped, ${unparseable} without a trailing id, duplicate ids: ${duplicateIds.length}.\n`,
+  `${zips.length} zips (${zipBytes} bytes), ${unreadable} unreadable, ${unparseable} without a trailing id, duplicate ids: ${duplicateIds.length}. Other entries in projects/ (ignored): ${otherProjectEntries}.\n`,
   `Zip problems: ${zipProblems.size ? JSON.stringify(data.projects.zipProblems) : "none"}.\n`,
   `Distinct user ids / member ids in inner folder names: ${userIds.size} / ${memberIds.size}.\n`,
 ].join("\n");
