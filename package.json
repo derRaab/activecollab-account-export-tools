@@ -20,6 +20,7 @@
     "serve": "bun scripts/serve.ts",
     "build:web": "vite build",
     "app": "vite build && bun scripts/serve.ts",
+    "build:exe": "bun scripts/build-exe.ts",
     "dev": "bun scripts/dev.ts"
   },
   "devDependencies": {
