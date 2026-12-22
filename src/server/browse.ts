@@ -1,0 +1,59 @@
+/** Folder browser for choosing an export: lists directories only, never file names or contents. */
+import { readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { DEFAULT_EXPORT_DIR, validateExportDir } from "../lib/export-dir";
+
+export interface DirListing {
+  path: string;
+  parent: string | null;
+  isExport: boolean;
+  /** Missing parts if this is not an export. */
+  missing: string[];
+  dirs: { name: string; path: string; isExport: boolean }[];
+  /** Listing failed (no permission, not a directory). */
+  error: "not-found" | "not-readable" | null;
+  shortcuts: { label: string; path: string }[];
+}
+
+const MAX_DIRS = 2000;
+
+export function listDir(input: string | null): DirListing {
+  const path = input && isAbsolute(input) ? resolve(input) : homedir();
+  const parent = dirname(path) === path ? null : dirname(path);
+  const shortcuts = [
+    { label: "Home", path: homedir() },
+    { label: "Default export (data/export)", path: DEFAULT_EXPORT_DIR },
+  ];
+  const base = { path, parent, shortcuts };
+  let isDir = false;
+  try {
+    isDir = statSync(path).isDirectory();
+  } catch {
+    isDir = false;
+  }
+  if (!isDir) return { ...base, isExport: false, missing: [], dirs: [], error: "not-found" };
+  const check = validateExportDir(path);
+  let names: string[];
+  try {
+    names = readdirSync(path, { withFileTypes: true })
+      .filter((d) => !d.name.startsWith("."))
+      .filter((d) => {
+        if (d.isDirectory()) return true;
+        if (!d.isSymbolicLink()) return false;
+        try {
+          return statSync(join(path, d.name)).isDirectory();
+        } catch {
+          return false;
+        }
+      })
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
+      .slice(0, MAX_DIRS);
+  } catch {
+    return { ...base, isExport: check.ok, missing: check.missing, dirs: [], error: "not-readable" };
+  }
+  // Inside an export, don't list its folders (projects/ holds customer names): there is nothing to choose there.
+  const dirs = check.ok ? [] : names.map((name) => ({ name, path: join(path, name), isExport: validateExportDir(join(path, name)).ok }));
+  return { ...base, isExport: check.ok, missing: check.ok ? [] : check.missing, dirs, error: null };
+}
