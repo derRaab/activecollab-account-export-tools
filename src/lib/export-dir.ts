@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 /** True inside a `bun build --compile` executable, whose modules live in Bun's virtual file system. */
 export const IS_COMPILED = /^(\/\$bunfs\/|[A-Za-z]:\\~BUN\\)/.test(import.meta.dir + "/");
@@ -11,7 +11,8 @@ export const IS_COMPILED = /^(\/\$bunfs\/|[A-Za-z]:\\~BUN\\)/.test(import.meta.d
  * In the single executable: the folder that holds the executable, so `data/build` and `data/export` sit next to it.
  */
 export const REPO_ROOT = IS_COMPILED ? dirname(process.execPath) : resolve(import.meta.dir, "../..");
-export const DEFAULT_EXPORT_DIR = join(REPO_ROOT, "data/export");
+export const DATA_DIR = join(REPO_ROOT, "data");
+export const DEFAULT_EXPORT_DIR = join(DATA_DIR, "export");
 
 /** Top-level JSON files seen in the export this tool was built for. */
 export const EXPECTED_TOP_LEVEL_JSON = [
@@ -25,8 +26,20 @@ export const EXPECTED_TOP_LEVEL_JSON = [
   "users.json",
 ] as const;
 
-/** Resolve the export directory from `--export <dir>`, then AC_EXPORT_DIR, then the default. */
-export function resolveExportDir(argv: string[] = process.argv.slice(2), env = process.env): string {
+/** Several exports were found, so none can be picked automatically. Value-free message. */
+export class ExportDirError extends Error {}
+
+/** True if `--export` or AC_EXPORT_DIR names an export explicitly. */
+export function hasExplicitExportDir(argv: string[] = process.argv.slice(2), env = process.env): boolean {
+  return argv.includes("--export") || !!env.AC_EXPORT_DIR;
+}
+
+/**
+ * Resolve the export directory: `--export <dir>`, then AC_EXPORT_DIR, then `data/export` if it exists, then the
+ * one complete export directly inside `data/`. Throws ExportDirError if `data/` holds several.
+ * Falls back to `data/export` (which callers then report as missing).
+ */
+export function resolveExportDir(argv: string[] = process.argv.slice(2), env = process.env, dataDir = DATA_DIR): string {
   const i = argv.indexOf("--export");
   if (i >= 0) {
     const value = argv[i + 1];
@@ -34,7 +47,51 @@ export function resolveExportDir(argv: string[] = process.argv.slice(2), env = p
     return resolve(value);
   }
   if (env.AC_EXPORT_DIR) return resolve(env.AC_EXPORT_DIR);
-  return DEFAULT_EXPORT_DIR;
+  const fallback = join(dataDir, "export");
+  if (existsSync(fallback)) return fallback;
+  const found = findExportDirs(dataDir);
+  if (found.length > 1) throw new ExportDirError(`${found.length} exports found in data/; choose one with --export <dir> or AC_EXPORT_DIR.`);
+  return found[0] ?? fallback;
+}
+
+/** Complete exports directly inside `dir` (default `data/`), by absolute path. Reads folder names only. */
+export function findExportDirs(dir = DATA_DIR): string[] {
+  let names: string[];
+  try {
+    names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  return names
+    .sort()
+    .map((n) => join(dir, n))
+    .filter((p) => validateExportDir(p).ok);
+}
+
+/** Export folders in the app's recent list (`data/build/recent.json`), whether or not they still exist. */
+export function recentExportDirs(buildRoot = join(DATA_DIR, "build")): string[] {
+  try {
+    const v = JSON.parse(readFileSync(join(buildRoot, "recent.json"), "utf8")) as unknown;
+    return Array.isArray(v) ? v.map((e) => (e && typeof e === "object" ? (e as { dir?: unknown }).dir : null)).filter((d): d is string => typeof d === "string" && isAbsolute(d)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Absolute paths with duplicates (also via symlinks) removed, first occurrence kept. */
+export function uniqueDirs(dirs: string[]): string[] {
+  const seen = new Set<string>();
+  return dirs.filter((d) => {
+    let real: string;
+    try {
+      real = realpathSync(d);
+    } catch {
+      real = resolve(d);
+    }
+    if (seen.has(real)) return false;
+    seen.add(real);
+    return true;
+  });
 }
 
 /** Short, stable, value-free key for an export directory (hash of its absolute path). */

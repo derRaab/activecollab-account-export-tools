@@ -5,8 +5,10 @@
  *   bun scripts/leak-check.ts            # all tracked + untracked, non-ignored files
  *   bun scripts/leak-check.ts --staged   # staged content (used by the pre-commit hook)
  *
- * It needs a complete export to compare against (`--export <dir>`, AC_EXPORT_DIR, or data/export) and fails
- * with exit code 2 if there is none, so the pre-commit hook can't pass without checking anything.
+ * Compares against every export it knows of: each complete export directly inside data/, plus the exports in the
+ * app's recent list (data/build/recent.json). `--export <dir>` or AC_EXPORT_DIR checks only that one export.
+ * Fails with exit code 2 if there is no complete export to compare against, so the pre-commit hook can't pass
+ * without checking anything.
  *
  * Allow a false positive by adding the sha256 of the lowercased value to scripts/config/leak-allowlist.json
  * (use `--hash-hits` to print the hashes of the hits, which are not reversible).
@@ -14,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
+import { DATA_DIR, findExportDirs, hasExplicitExportDir, recentExportDirs, REPO_ROOT, resolveExportDir, uniqueDirs, validateExportDir } from "../src/lib/export-dir";
 import { classifyString } from "../src/lib/classify";
 import { listSources, ProjectZipError, readSource } from "../src/lib/sources";
 import { isTechnicalKey } from "../src/lib/technical";
@@ -111,6 +113,33 @@ export function exportNeedles(exportDir: string, commonWords: Set<string> = load
   return collectNeedles(roots, zipNames, commonWords);
 }
 
+/**
+ * The exports to compare against. `--export` or AC_EXPORT_DIR: only that one, which must be complete.
+ * Otherwise every complete export directly inside `dataDir`, plus those in the app's recent list.
+ * Errors are value-free: they say where a folder came from, never its path.
+ */
+export function exportsToCheck(args: string[], env: Record<string, string | undefined> = process.env, dataDir = DATA_DIR): { dirs: string[]; skippedRecent: number } | { error: string[] } {
+  if (hasExplicitExportDir(args, env)) {
+    const dir = resolveExportDir(args, env, dataDir);
+    const check = validateExportDir(dir);
+    if (check.ok) return { dirs: [dir], skippedRecent: 0 };
+    const from = args.includes("--export") ? "the folder given by --export" : "the folder in AC_EXPORT_DIR";
+    const why = existsSync(dir) ? `is not a complete export (missing: ${check.missing.join(", ")})` : "does not exist";
+    return { error: [`${from} ${why}, so there is nothing to compare against.`, "FAILED."] };
+  }
+  const recent = recentExportDirs(join(dataDir, "build"));
+  const recentOk = recent.filter((d) => validateExportDir(d).ok);
+  const dirs = uniqueDirs([...findExportDirs(dataDir), ...recentOk]);
+  if (!dirs.length)
+    return {
+      error: [
+        "no complete export found in data/ or in the app's recent list, so there is nothing to compare against.",
+        "FAILED. Put your export in data/, open it once in the app, or name it with --export <dir> or AC_EXPORT_DIR.",
+      ],
+    };
+  return { dirs, skippedRecent: recent.length - recentOk.length };
+}
+
 export interface Hit {
   file: string;
   line: number;
@@ -153,27 +182,28 @@ function isBinary(buf: Buffer): boolean {
 async function main() {
   const staged = process.argv.includes("--staged");
   const showHashes = process.argv.includes("--hash-hits");
-  const exportDir = resolveExportDir(process.argv.slice(2).filter((a) => a !== "--staged" && a !== "--hash-hits"));
-  const check = validateExportDir(exportDir);
-  if (!check.ok) {
-    // Name where the folder came from, not its path (a path given by the user may contain names).
-    const from = process.argv.includes("--export") ? "the folder given by --export" : process.env.AC_EXPORT_DIR ? "the folder in AC_EXPORT_DIR" : "data/export";
-    const why = existsSync(exportDir) ? `is not a complete export (missing: ${check.missing.join(", ")})` : "does not exist";
-    console.error(`leak-check: ${from} ${why}, so there is nothing to compare against.`);
-    console.error("leak-check: FAILED. Point it at your export with --export <dir>, or set AC_EXPORT_DIR (the pre-commit hook uses AC_EXPORT_DIR, else data/export).");
+  const args = process.argv.slice(2).filter((a) => a !== "--staged" && a !== "--hash-hits");
+  const fail = (...lines: string[]): never => {
+    for (const l of lines) console.error(`leak-check: ${l}`);
     process.exit(2);
-  }
-  let needles: Needles;
-  try {
-    needles = exportNeedles(exportDir);
-  } catch (e) {
-    if (e instanceof ProjectZipError) {
-      console.error(`leak-check: ${e.message}`);
-      process.exit(2);
+  };
+  const chosen = exportsToCheck(args);
+  if ("error" in chosen) return fail(...chosen.error);
+  const { dirs: exportDirs, skippedRecent } = chosen;
+  if (skippedRecent) console.log(`leak-check: ${skippedRecent} export(s) from the app's recent list no longer found (skipped).`);
+  const common = loadCommonWords();
+  const needles: Needles = { values: new Set(), tokens: new Set() };
+  exportDirs.forEach((d, i) => {
+    let n: Needles;
+    try {
+      n = exportNeedles(d, common);
+    } catch (e) {
+      if (e instanceof ProjectZipError) fail(`export ${i + 1} of ${exportDirs.length}: ${e.message}`);
+      throw e;
     }
-    throw e;
-  }
-
+    for (const v of n.values) needles.values.add(v);
+    for (const t of n.tokens) needles.tokens.add(t);
+  });
   const allowPath = join(REPO_ROOT, "scripts/config/leak-allowlist.json");
   const allow = new Set<string>(existsSync(allowPath) ? (JSON.parse(readFileSync(allowPath, "utf8")) as string[]) : []);
 
@@ -195,7 +225,7 @@ async function main() {
     if (isBinary(buf)) continue;
     hits.push(...findHits(f, buf.toString("utf8"), needles, allow));
   }
-  console.log(`leak-check: ${files.length} file(s) checked against ${needles.values.size} values and ${needles.tokens.size} tokens.`);
+  console.log(`leak-check: ${files.length} file(s) checked against ${needles.values.size} values and ${needles.tokens.size} tokens from ${exportDirs.length} export(s).`);
   if (!hits.length) {
     console.log("leak-check: no hits.");
     return;

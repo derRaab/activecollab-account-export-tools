@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { DEFAULT_EXPORT_DIR, REPO_ROOT, validateExportDir } from "../lib/export-dir";
+import { ExportDirError, REPO_ROOT, resolveExportDir, validateExportDir } from "../lib/export-dir";
 
 export interface DirListing {
   path: string;
@@ -30,6 +30,16 @@ const isDirectory = (p: string) => {
   }
 };
 
+/** The export the scripts use by default (`data/export`, or the only export in `data/`), or null if there is none or several. */
+export function defaultExportDir(dataDir = APP_DATA_DIR): string | null {
+  try {
+    return resolveExportDir([], {}, dataDir);
+  } catch (e) {
+    if (e instanceof ExportDirError) return null;
+    throw e;
+  }
+}
+
 /** Where the folder browser starts: the app's `data/` folder, else the app folder, else the home folder. */
 export function startDir(dataDir = APP_DATA_DIR, appDir = REPO_ROOT): string {
   return [dataDir, appDir].find(isDirectory) ?? homedir();
@@ -43,9 +53,9 @@ export function listDir(input: string | null, start: string = startDir()): DirLi
   const shortcuts: DirListing["shortcuts"] = [
     { kind: "home" as const, label: "Home", path: homedir() },
     { kind: "data" as const, label: "App data (data/)", path: APP_DATA_DIR },
-    { kind: "default" as const, label: "Default export (data/export)", path: DEFAULT_EXPORT_DIR },
+    { kind: "default" as const, label: "Default export", path: defaultExportDir() ?? "" },
     { kind: "sample" as const, label: "Sample export (invented data)", path: SAMPLE_EXPORT_DIR },
-  ].filter((s) => s.kind === "home" || isDirectory(s.path));
+  ].filter((s) => s.kind === "home" || (s.path !== "" && isDirectory(s.path)));
   const base = { path, parent, shortcuts };
   let isDir = false;
   try {

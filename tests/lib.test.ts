@@ -1,11 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classifyString, flagKey } from "../src/lib/classify";
-import { EXPECTED_TOP_LEVEL_JSON, exportKey, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
+import { EXPECTED_TOP_LEVEL_JSON, ExportDirError, exportKey, findExportDirs, recentExportDirs, resolveExportDir, uniqueDirs, validateExportDir } from "../src/lib/export-dir";
 import { walk } from "../src/lib/walk";
-import { collectNeedles, findHits } from "../scripts/leak-check";
+import { collectNeedles, exportsToCheck, findHits } from "../scripts/leak-check";
+
+/** A minimal complete export (empty files). */
+function fakeExport(d: string): string {
+  mkdirSync(join(d, "projects"), { recursive: true });
+  mkdirSync(join(d, "upload"), { recursive: true });
+  writeFileSync(join(d, "upload/files_index.json"), "[]");
+  for (const f of EXPECTED_TOP_LEVEL_JSON) writeFileSync(join(d, f), "[]");
+  return d;
+}
 
 describe("walk", () => {
   test("key paths use [] for arrays", () => {
@@ -54,6 +63,52 @@ describe("export dir", () => {
     expect(resolveExportDir([], { AC_EXPORT_DIR: "/tmp/y" })).toBe("/tmp/y");
     expect(exportKey("/tmp/x")).toMatch(/^[0-9a-f]{12}$/);
     expect(exportKey("/tmp/x")).not.toBe(exportKey("/tmp/y"));
+  });
+  test("without --export: data/export, else the only export in data/, else an error for several", () => {
+    const data = mkdtempSync(join(tmpdir(), "ac-data-"));
+    expect(resolveExportDir([], {}, data)).toBe(join(data, "export")); // nothing there: the default, reported as missing later
+    mkdirSync(join(data, "build"));
+    mkdirSync(join(data, "incomplete"));
+    writeFileSync(join(data, "incomplete/users.json"), "[]");
+    const one = fakeExport(join(data, "invented-export-2026"));
+    expect(findExportDirs(data)).toEqual([one]);
+    expect(resolveExportDir([], {}, data)).toBe(one);
+    fakeExport(join(data, "invented-export-2027"));
+    expect(() => resolveExportDir([], {}, data)).toThrow(ExportDirError);
+    expect(() => resolveExportDir([], {}, data)).toThrow("2 exports found in data/");
+    expect(resolveExportDir(["--export", one], {}, data)).toBe(one);
+    mkdirSync(join(data, "export"));
+    expect(resolveExportDir([], {}, data)).toBe(join(data, "export")); // data/export always wins
+  });
+  test("recent list and duplicates", () => {
+    const data = mkdtempSync(join(tmpdir(), "ac-data-"));
+    expect(recentExportDirs(join(data, "build"))).toEqual([]);
+    mkdirSync(join(data, "build"));
+    writeFileSync(join(data, "build/recent.json"), JSON.stringify([{ key: "a", dir: "/somewhere/export" }, { dir: "relative" }, { dir: 5 }, null]));
+    expect(recentExportDirs(join(data, "build"))).toEqual(["/somewhere/export"]);
+    writeFileSync(join(data, "build/recent.json"), "not json");
+    expect(recentExportDirs(join(data, "build"))).toEqual([]);
+    const a = fakeExport(join(data, "a"));
+    symlinkSync(a, join(data, "link"));
+    expect(uniqueDirs([a, join(data, "link"), a])).toEqual([a]);
+  });
+});
+
+describe("leak check: which exports", () => {
+  test("every export in data/ plus the recent list; --export or AC_EXPORT_DIR only that one", () => {
+    const data = mkdtempSync(join(tmpdir(), "ac-data-"));
+    expect(exportsToCheck([], {}, data)).toMatchObject({ error: expect.arrayContaining([expect.stringContaining("no complete export found")]) });
+    const a = fakeExport(join(data, "invented-a"));
+    const b = fakeExport(join(data, "invented-b"));
+    const outside = fakeExport(join(mkdtempSync(join(tmpdir(), "ac-outside-")), "export"));
+    mkdirSync(join(data, "build"));
+    writeFileSync(join(data, "build/recent.json"), JSON.stringify([{ dir: outside }, { dir: a }, { dir: join(data, "gone") }]));
+    expect(exportsToCheck([], {}, data)).toEqual({ dirs: [a, b, outside], skippedRecent: 1 });
+    expect(exportsToCheck(["--export", b], {}, data)).toEqual({ dirs: [b], skippedRecent: 0 });
+    expect(exportsToCheck([], { AC_EXPORT_DIR: outside }, data)).toEqual({ dirs: [outside], skippedRecent: 0 });
+    const bad = exportsToCheck([], { AC_EXPORT_DIR: join(data, "invented-customer-name") }, data);
+    expect(bad).toMatchObject({ error: [expect.stringContaining("the folder in AC_EXPORT_DIR does not exist"), "FAILED."] });
+    expect(JSON.stringify(bad)).not.toContain("invented-customer-name");
   });
 });
 

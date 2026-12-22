@@ -5,7 +5,7 @@ A local, read-only, offline browser for a full ActiveCollab account export, kept
 ## Hard rules (privacy)
 
 - The export contains real customer and personal data. `/data/` is git-ignored. Never commit anything from `data/`; the pre-commit hook (`.githooks/`) enforces this and runs the leak check.
-- NEVER open, print or search the contents of files in an export directory (default `data/export`) or of uploaded files: no Read, cat, head, grep, or jq that outputs values. This applies to debugging too.
+- NEVER open, print or search the contents of files in an export directory (any complete export, e.g. `data/export` or another folder in `data/`) or of uploaded files: no Read, cat, head, grep, or jq that outputs values. This applies to debugging too.
 - Learn structure only through local tools that output no values: quicktype, and the scripts in `scripts/`, which report key paths, types, counts and null rates.
 - Scripts and error messages must not print real values. Report the source label, key path, record index and type instead. Exception: distinct values of technical fields (`class`, `type`, `status`, `*_type`).
 - Refer to project zips only by their trailing project id. Zip file names contain customer names.
@@ -15,7 +15,7 @@ A local, read-only, offline browser for a full ActiveCollab account export, kept
 - All other generated data goes to `data/build/<exportKey>/`, where exportKey is a hash of the export's absolute path.
 - Use invented data in docs, tests and fixtures.
 - No telemetry, CDNs or external requests at runtime. Servers bind to 127.0.0.1.
-- Run `bun run leak-check` before committing generated types or docs. It fails (exit 2) without a complete export to compare against (`--export`, `AC_EXPORT_DIR` or `data/export`), so the hook never passes unchecked.
+- Run `bun run leak-check` before committing generated types or docs. It compares against every complete export directly in `data/` plus the exports in the app's recent list (`--export`/`AC_EXPORT_DIR`: only that one), and fails (exit 2) if there is none, so the hook never passes unchecked.
 
 ## Commands
 
@@ -29,7 +29,7 @@ A local, read-only, offline browser for a full ActiveCollab account export, kept
 - `bun run build:exe [--outfile <path>] [--target <bun-target>]`: single executable with the UI, import worker and secret-fields list embedded (default `dist/activecollab-archive`). It keeps its data in `data/` next to the executable (see docs/app.md)
 - `bun test`, `bun run typecheck`, `bun run leak-check`
 
-Every script takes `--export <dir>` or `AC_EXPORT_DIR`. The default is `data/export`.
+Every script takes `--export <dir>` or `AC_EXPORT_DIR`. Otherwise it uses `data/export` if it exists, else the only complete export directly in `data/` (several: it stops and asks for `--export`). Never rename or move the user's export folders.
 
 ## Export layout (see docs/export-format.md)
 
