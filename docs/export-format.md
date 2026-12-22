@@ -130,7 +130,7 @@ erDiagram
 
 - HTML appears in `body` / `body_formatted` of tasks, comments, notes and discussions, and also in **task names and invoice/estimate line item descriptions**. Those include tags like `svg`, `style`, `noscript`, `button` and `canvas`. Everything must be sanitized, including names.
 - Tags used in bodies: `p br span div a strong em u del li ul ol blockquote pre code h1 h3 table tbody thead tr td th img`.
-- `img src` is almost always an absolute URL, which presumably points to the retired instance and will break. Inline images also carry `object-id` (`body`) / `attachment-id` (`body_formatted`) plus `image-type`. These likely identify the attachment record, so they can be mapped to local files (assumed; to be verified in Phase 2).
+- `img src` is almost always an absolute URL, which presumably points to the retired instance and will break. Inline images also carry `object-id` (`body`) / `attachment-id` (`body_formatted`) plus `image-type`. They identify the attachment record (verified: 100% match on the same parent), so they map to local files.
 - Links: mostly absolute http(s). There are also `mailto:`, relative links (probably to the old instance) and a few other schemes. Mentions use `data-user-id`. Entity links use `data-entity-type` / `data-entity-id`.
 
 ## Uploaded files
@@ -158,5 +158,5 @@ No password hashes, API tokens or session fields exist. Personal data that the a
 4. **Time zone** of the invoices' ISO dates and date-only unix fields (`due_on`, `start_on`, `record_date`) is unknown.
 5. **Units:** hours for `time_records.value` / estimates, currency for `expenses.value`. `currency_id` has no list in the export.
 6. **Unreferenced uploads:** a few files exist in `upload/` and `files_index.json` without any record pointing to them. They may come from deleted items or entities not in the export. Should they be listed in the app as "orphaned files"?
-7. **Inline images** in HTML: can every `object-id` / `attachment-id` be resolved to a local attachment? To be checked in Phase 2.
+7. ~~Inline images~~ **Resolved:** every inline `<img>` with an `object-id` / `attachment-id` refers to an attachment of the same task or comment. The importer rewrites them to local URLs. The remaining images point to external URLs and become placeholders.
 8. **teams.json** is empty, so its structure is unknown.
