@@ -156,6 +156,6 @@ No password hashes, API tokens or session fields exist. Personal data that the a
 3. **`billable_status` values 0–3:** the meaning is undocumented (assumed: 0 = not billable, 1 = billable, 2 = pending payment, 3 = paid).
 4. **Time zone** of the invoices' ISO dates and date-only unix fields (`due_on`, `start_on`, `record_date`) is unknown.
 5. **Units:** hours for `time_records.value` / estimates, currency for `expenses.value`. `currency_id` has no list in the export.
-6. **Unreferenced uploads:** a few files exist in `upload/` and `files_index.json` without any record pointing to them. They may come from deleted items or entities not in the export. Should they be listed in the app as "orphaned files"?
+6. **Unreferenced uploads:** a few files exist in `upload/` and `files_index.json` without any record pointing to them. They may come from deleted items or entities not in the export. The app lists them under **Orphaned files** (see [app.md](app.md)), with the type detected from their content, since no name or type is recorded for them.
 7. ~~Inline images~~ **Resolved:** every inline `<img>` with an `object-id` / `attachment-id` refers to an attachment of the same task or comment. The importer rewrites them to local URLs. The remaining images point to external URLs and become placeholders.
 8. **teams.json** is empty, so its structure is unknown.

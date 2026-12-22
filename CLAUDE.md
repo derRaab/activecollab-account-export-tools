@@ -56,10 +56,11 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
   - MVP: project list with search and filters (including completed projects); project view (task lists, tasks, discussions, notes, files, time records, expenses); task view (description, subtasks, comments, attachments, metadata); global full-text search; attachment preview and download from local files; invoices and estimates with line items; people and companies (including former users); stable, linkable URLs for every record.
   - Choosing an export: a folder browser inside the app, served by the local API (directories only, checked with `validateExportDir`), plus a list of recently opened exports. Opening an export runs the import if needed. One SQLite file per export.
   - Security: render only `body_html` as HTML; everything else as text. Serve a strict Content-Security-Policy (no inline scripts, `img-src 'self'`, no remote requests). Serve files only through `attachments.local_path` / `project_files.local_path` (id lookup, never a path taken from the request), with `Content-Disposition`, `X-Content-Type-Options: nosniff`, and SVG/HTML served as downloads or sandboxed. Implement `/api/attachments/<id>/inline` (the importer rewrites inline images to it).
-  - Not in the MVP: teams (empty); orphaned files (a simple list later).
-- **Phase 3 MVP is done and approved** (tested by the user with the real data, incl. PDF preview). Server in `src/server/`, UI in `src/web/`, details in docs/app.md. Possible next step: orphaned files list.
+  - Not in the MVP: teams (empty).
+- **Phase 3 MVP is done and approved** (tested by the user with the real data, incl. PDF preview). Server in `src/server/`, UI in `src/web/`, details in docs/app.md.
 - **Single executable** (`bun run build:exe`, smoke test `tests/exe.test.ts`): done and approved.
 - **Sortable tables:** every table sorts by each column (`DataTable` in `src/web/components/table.tsx`), and the sort order is in the URL (`?sort=-total`). Approved, including the sort in the URL. Column ids are the header in lowercase words joined by hyphens (`?sort=-balance-due`).
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
 - **Zips read in memory** (no extraction, `bun run unzip` replaced by `bun run check-zips`): done and approved.
+- **Orphaned files list** (`/x/<key>/orphaned-files`, uploads without a record, type detected from the content): waiting for the user's approval.
 - Work in small commits and stop for the user's approval when Phase 3 is done.

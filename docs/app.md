@@ -44,10 +44,11 @@ Every record has a stable URL under its export key (the hash of the export's abs
 | Invoices, estimates | `/x/<key>/invoices[/<id>]`, `/x/<key>/estimates[/<id>]` |
 | People (`user:<id>` or, for former users, `email:<email>`) | `/x/<key>/people[/<personKey>]` |
 | Companies | `/x/<key>/companies[/<id>]` |
+| Orphaned files (uploads without a record) | `/x/<key>/orphaned-files` |
 
 Every page with a table also takes `?sort=<column>` (ascending) or `?sort=-<column>` (descending), e.g. `/x/<key>/invoices?sort=-total` or `/x/<key>/projects?sort=-last-activity`. The column is named after its header, in lowercase words joined by hyphens (`balance-due`, `open-tasks`, `uploaded-by`). The task page has two tables and uses `sortTime` and `sortExpenses` instead. Without the parameter, or with an unknown column, the table uses its default order. Sorting replaces the current history entry instead of adding one, keeps the filters, and loads no data. `sort` is validated on the `/x/$key` route, so every page accepts it, and the projects loader ignores it.
 
-The API mirrors these under `/api/x/<key>/…` ([src/server/app.ts](../src/server/app.ts)). Files are served at `/api/x/<key>/(attachments|files)/<id>/(view|download)`, and inline images at `/api/x/<key>/attachments/<id>/inline`. The unkeyed `/api/attachments/<id>/inline`, which the importer writes into `body_html`, resolves against the export opened last. The API rewrites it to the keyed form when it returns `body_html`.
+The API mirrors these under `/api/x/<key>/…` ([src/server/app.ts](../src/server/app.ts)). Files are served at `/api/x/<key>/(attachments|files)/<id>/(view|download)`, and inline images at `/api/x/<key>/attachments/<id>/inline`. Orphaned files are served at `/api/x/<key>/orphaned-files/<YYYY-MM>/<name>/(view|download)`. The unkeyed `/api/attachments/<id>/inline`, which the importer writes into `body_html`, resolves against the export opened last. The API rewrites it to the keyed form when it returns `body_html`.
 
 ## Security
 
@@ -56,6 +57,7 @@ The API mirrors these under `/api/x/<key>/…` ([src/server/app.ts](../src/serve
 - **Headers on every response:** a strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; object-src 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: SAMEORIGIN`, COOP/CORP `same-origin`, and a restrictive `Permissions-Policy`. The Vite build has no inline scripts, inline styles or `data:` URLs.
 - **Rendering:** only `body_html` (sanitized at import) is rendered as HTML. Everything else is text, including task names and invoice line items, which sometimes contain markup. Label colors are applied only if they are hex colors.
 - **Files:** looked up by numeric record id, never by a path from the request. `local_path` is checked again against `YYYY-MM/<128 hex>[.ext]`, resolved with `realpath`, and must stay inside `upload/`, so symlinks out of it are refused. Only PNG, JPEG, GIF, WebP, AVIF, BMP, PDF and plain text are shown inline. Everything else, including SVG and HTML, is sent as `application/octet-stream` with `Content-Disposition: attachment`. File responses carry `Content-Disposition` with an RFC 5987 file name, and a CSP with `sandbox` (PDFs: the same without `sandbox`, so the browser's viewer works).
+- **Orphaned files:** they have no record, so the URL names the upload (`YYYY-MM` and `<128 hex>[.ext]`, both checked by pattern). It is served only if exactly that path is a row in `upload_files` with no referencing record and `on_disk = 1`, and then it goes through the same `resolveStored` checks (pattern, `realpath` inside `upload/`). Their type is detected from the first 4 KiB (PNG, JPEG, GIF, WebP, PDF, ZIP, UTF-8 text, otherwise `application/octet-stream`), never from the extension, and the usual inline rules apply. Uploads that have a record are not served on this route.
 - **Search:** user input is split into word tokens, and each becomes a quoted FTS5 prefix term, so no FTS5 syntax can be injected. Highlights use control characters that the UI turns into `<mark>` elements, never HTML.
 - **Logs and errors:** value-free (route with ids masked, error class name). API errors are codes only.
 
@@ -69,6 +71,10 @@ Tests: [tests/server.test.ts](../tests/server.test.ts) (headers, Host/Origin che
 - `src/server/main.ts`: `runServer`, the startup shared by `scripts/serve.ts` and the executable.
 - [scripts/serve.ts](../scripts/serve.ts), [scripts/dev.ts](../scripts/dev.ts), [scripts/build-exe.ts](../scripts/build-exe.ts).
 
+## Orphaned files
+
+**Orphaned files** in the sidebar (and the count on the overview) lists every upload that no attachment or project file points to (`upload_files.referenced_by_table IS NULL`). Each row has the folder and shortened file name, the detected type, the size, and whether the file is in `files_index.json` and on disk. Images get a thumbnail. Images, PDFs and text files can be opened, and every file on disk can be downloaded. Entries of `files_index.json` whose file is missing are listed but can't be opened.
+
 ## Not in the MVP
 
-Teams (empty in the export) and a list of orphaned uploads.
+Teams (empty in the export).
