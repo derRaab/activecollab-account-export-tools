@@ -97,6 +97,7 @@ describe("export dir", () => {
 describe("leak check: which exports", () => {
   test("every export in data/ plus the recent list; --export or AC_EXPORT_DIR only that one", () => {
     const data = mkdtempSync(join(tmpdir(), "ac-data-"));
+    mkdirSync(join(data, "invented-incomplete"));
     expect(exportsToCheck([], {}, data)).toMatchObject({ error: expect.arrayContaining([expect.stringContaining("no complete export found")]) });
     const a = fakeExport(join(data, "invented-a"));
     const b = fakeExport(join(data, "invented-b"));
@@ -109,6 +110,23 @@ describe("leak check: which exports", () => {
     const bad = exportsToCheck([], { AC_EXPORT_DIR: join(data, "invented-customer-name") }, data);
     expect(bad).toMatchObject({ error: [expect.stringContaining("the folder in AC_EXPORT_DIR does not exist"), "FAILED."] });
     expect(JSON.stringify(bad)).not.toContain("invented-customer-name");
+  });
+
+  test("skips only on a machine that never held an export", () => {
+    const root = mkdtempSync(join(tmpdir(), "ac-clone-"));
+    const data = join(root, "data");
+    const skipped = { skip: expect.arrayContaining([expect.stringContaining("no export on this machine")]) };
+    const failed = { error: expect.arrayContaining([expect.stringContaining("no complete export found")]) };
+    expect(exportsToCheck([], {}, data)).toMatchObject(skipped); // no data/ at all
+    mkdirSync(join(data, "build"), { recursive: true });
+    writeFileSync(join(data, "build/recent.json"), JSON.stringify([{ dir: join(root, "sample-export") }]));
+    expect(exportsToCheck([], {}, data)).toMatchObject(skipped); // only the (deleted) sample was ever opened
+    writeFileSync(join(data, "build/recent.json"), JSON.stringify([{ dir: join(root, "invented-moved") }]));
+    expect(exportsToCheck([], {}, data)).toMatchObject(failed); // a real export was opened and is gone
+    writeFileSync(join(data, "build/recent.json"), "[]");
+    mkdirSync(join(data, "invented-incomplete"));
+    expect(exportsToCheck([], {}, data)).toMatchObject(failed); // something other than build/ in data/
+    expect(exportsToCheck(["--export", join(root, "nope")], {}, data)).toMatchObject({ error: expect.anything() }); // explicit never skips
   });
 });
 

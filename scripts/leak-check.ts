@@ -8,14 +8,15 @@
  * Compares against every export it knows of: each complete export directly inside data/, plus the exports in the
  * app's recent list (data/build/recent.json). `--export <dir>` or AC_EXPORT_DIR checks only that one export.
  * Fails with exit code 2 if there is no complete export to compare against, so the pre-commit hook can't pass
- * without checking anything.
+ * without checking anything. Exception: on a machine that never held an export (a contributor's clone, see
+ * neverHadExport) there is nothing that could leak, so it passes with a notice.
  *
  * Allow a false positive by adding the sha256 of the lowercased value to scripts/config/leak-allowlist.json
  * (use `--hash-hits` to print the hashes of the hits, which are not reversible).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { DATA_DIR, findExportDirs, hasExplicitExportDir, recentExportDirs, REPO_ROOT, resolveExportDir, uniqueDirs, validateExportDir } from "../src/lib/export-dir";
 import { classifyString } from "../src/lib/classify";
 import { listSources, ProjectZipError, readSource } from "../src/lib/sources";
@@ -118,7 +119,11 @@ export function exportNeedles(exportDir: string, commonWords: Set<string> = load
  * Otherwise every complete export directly inside `dataDir`, plus those in the app's recent list.
  * Errors are value-free: they say where a folder came from, never its path.
  */
-export function exportsToCheck(args: string[], env: Record<string, string | undefined> = process.env, dataDir = DATA_DIR): { dirs: string[]; skippedRecent: number } | { error: string[] } {
+export function exportsToCheck(
+  args: string[],
+  env: Record<string, string | undefined> = process.env,
+  dataDir = DATA_DIR,
+): { dirs: string[]; skippedRecent: number } | { error: string[] } | { skip: string[] } {
   if (hasExplicitExportDir(args, env)) {
     const dir = resolveExportDir(args, env, dataDir);
     const check = validateExportDir(dir);
@@ -130,6 +135,13 @@ export function exportsToCheck(args: string[], env: Record<string, string | unde
   const recent = recentExportDirs(join(dataDir, "build"));
   const recentOk = recent.filter((d) => validateExportDir(d).ok);
   const dirs = uniqueDirs([...findExportDirs(dataDir), ...recentOk]);
+  if (!dirs.length && neverHadExport(dataDir, recent))
+    return {
+      skip: [
+        "no export on this machine (data/ is empty and no export was ever opened), so there is no data that could leak.",
+        "Skipped. Contributors without an export can commit; use only the invented sample export (bun run sample).",
+      ],
+    };
   if (!dirs.length)
     return {
       error: [
@@ -138,6 +150,22 @@ export function exportsToCheck(args: string[], env: Record<string, string | unde
       ],
     };
   return { dirs, skippedRecent: recent.length - recentOk.length };
+}
+
+/**
+ * True on a machine that never held an export: data/ is missing or contains nothing but build/ (and dotfiles),
+ * and the app's recent list names no folder other than the repository's sample export. Anything else in data/,
+ * such as a moved or incomplete export, keeps the check failing.
+ */
+export function neverHadExport(dataDir: string, recent: string[]): boolean {
+  let entries: string[];
+  try {
+    entries = readdirSync(dataDir).filter((n) => !n.startsWith(".") && n !== "build");
+  } catch {
+    entries = [];
+  }
+  const sample = resolve(dirname(dataDir), "sample-export");
+  return entries.length === 0 && recent.every((d) => resolve(d) === sample);
 }
 
 export interface Hit {
@@ -189,6 +217,10 @@ async function main() {
   };
   const chosen = exportsToCheck(args);
   if ("error" in chosen) return fail(...chosen.error);
+  if ("skip" in chosen) {
+    for (const l of chosen.skip) console.log(`leak-check: ${l}`);
+    return;
+  }
   const { dirs: exportDirs, skippedRecent } = chosen;
   if (skippedRecent) console.log(`leak-check: ${skippedRecent} export(s) from the app's recent list no longer found (skipped).`);
   const common = loadCommonWords();

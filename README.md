@@ -85,7 +85,7 @@ The executable contains the whole app and needs neither Bun nor this repository.
 - **Port 4318 is in use:** start with `bun run serve --port 4400` (or the executable with `--port 4400`).
 - **"This folder is not a complete export":** the message lists what's missing. Point the browser at the folder that directly contains `users.json`, `projects/` and `upload/`, not a parent folder or the ZIP file.
 - **"Import failed":** click **Import and open** to try again. If it keeps failing, run `bun run import --export <dir>` in a terminal. It reports counts, validation issues and the failed check, without showing data from the export.
-- **A commit fails with "leak-check: FAILED":** the pre-commit hook compares your changes against every export it can find (each export folder in `data/`, plus the exports you opened in the app) and refuses to commit if it finds none. Put the export in `data/`, open it once in the app, or set `AC_EXPORT_DIR` to its folder.
+- **A commit fails with "leak-check: FAILED":** the pre-commit hook compares your changes against every export it can find (each export folder in `data/`, plus the exports you opened in the app) and refuses to commit if it finds none. Put the export in `data/`, open it once in the app, or set `AC_EXPORT_DIR` to its folder. On a machine that never had an export (`data/` empty, only the sample export ever opened), the check is skipped with a notice, so contributors can commit.
 - **"Needs re-import":** a newer version of the app changed the database. Click **Import and open** once.
 
 ## Documentation
