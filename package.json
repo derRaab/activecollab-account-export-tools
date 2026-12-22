@@ -17,7 +17,10 @@
     "leak-check": "bun scripts/leak-check.ts",
     "import": "bun scripts/import.ts",
     "sample": "bun scripts/make-sample-export.ts",
-    "serve": "bun scripts/serve.ts"
+    "serve": "bun scripts/serve.ts",
+    "build:web": "vite build",
+    "app": "vite build && bun scripts/serve.ts",
+    "dev": "bun scripts/dev.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

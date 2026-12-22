@@ -18,8 +18,9 @@ export interface DirListing {
 
 const MAX_DIRS = 2000;
 
-export function listDir(input: string | null): DirListing {
-  const path = input && isAbsolute(input) ? resolve(input) : homedir();
+/** List `input`, or `start` (e.g. the folder next to the last opened export), or the home folder. */
+export function listDir(input: string | null, start?: string | null): DirListing {
+  const path = input && isAbsolute(input) ? resolve(input) : start && isAbsolute(start) ? resolve(start) : homedir();
   const parent = dirname(path) === path ? null : dirname(path);
   const shortcuts = [
     { label: "Home", path: homedir() },

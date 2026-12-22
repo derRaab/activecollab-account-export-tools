@@ -7,7 +7,7 @@
  *   everything else                                  the built web app (SPA fallback to index.html)
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { listDir } from "./browse";
 import { resolveStored, serveStored } from "./files";
 import * as Q from "./queries";
@@ -71,7 +71,13 @@ export function createApp({ registry, staticDir = null }: AppOptions) {
 
   const get: [RegExp, Handler][] = [
     [/^\/api\/exports$/, () => json({ exports: registry.list(), active: registry.active })],
-    [/^\/api\/fs$/, (_m, u) => json(listDir(u.searchParams.get("path")))],
+    [
+      /^\/api\/fs$/,
+      (_m, u) => {
+        const last = registry.readRecent()[0]?.dir;
+        return json(listDir(u.searchParams.get("path"), last ? dirname(last) : null));
+      },
+    ],
     [/^\/api\/attachments\/([^/]+)\/inline$/, (m) => (registry.active ? file(registry.active, "attachment", m[1], "inline") : notFound())],
     [
       /^\/api\/x\/([^/]+)$/,
@@ -210,8 +216,8 @@ export function createApp({ registry, staticDir = null }: AppOptions) {
         return new Response(Bun.file(real), { headers: { "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache" } });
       }
     }
-    // Client-side routes: any path without a file extension gets the app shell.
-    if (/\.[A-Za-z0-9]+$/.test(rel)) return notFound();
+    // Client-side routes get the app shell (record URLs can contain dots, e.g. people/email:a@b.example).
+    if (rel.startsWith("/assets/")) return notFound();
     return new Response(Bun.file(join(staticRoot, "index.html")), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
   };
 

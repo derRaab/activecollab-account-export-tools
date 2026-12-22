@@ -84,6 +84,7 @@ describe("security headers", () => {
     expect(r.headers.get("content-security-policy")).toBe(APP_CSP);
     expect((await get("/assets/app.js")).headers.get("cache-control")).toContain("immutable");
     expect((await get("/assets/missing.js")).status).toBe(404);
+    expect(await (await get("/x/abc/people/email%3Aa%40b.example")).text()).toContain("<title>app</title>");
   });
   test("errors are 404 JSON without details", async () => {
     const r = await get(api("/tasks/999999"));

@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+html {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+a {
+  @apply text-indigo-700 hover:underline;
+}
+
+/* Sanitized record bodies (body_html). */
+.ac-body {
+  @apply text-[15px] leading-relaxed text-slate-800 break-words;
+}
+.ac-body p,
+.ac-body ul,
+.ac-body ol,
+.ac-body blockquote,
+.ac-body pre,
+.ac-body table {
+  @apply my-2;
+}
+.ac-body :first-child {
+  @apply mt-0;
+}
+.ac-body ul {
+  @apply list-disc pl-6;
+}
+.ac-body ol {
+  @apply list-decimal pl-6;
+}
+.ac-body h1,
+.ac-body h2,
+.ac-body h3,
+.ac-body h4 {
+  @apply mt-4 mb-2 font-semibold;
+}
+.ac-body h1 {
+  @apply text-xl;
+}
+.ac-body h2 {
+  @apply text-lg;
+}
+.ac-body blockquote {
+  @apply border-l-4 border-slate-200 pl-3 text-slate-600;
+}
+.ac-body pre {
+  @apply overflow-x-auto rounded bg-slate-100 p-3 font-mono text-sm;
+}
+.ac-body code {
+  @apply rounded bg-slate-100 px-1 font-mono text-sm;
+}
+.ac-body table {
+  @apply border-collapse text-sm;
+}
+.ac-body td,
+.ac-body th {
+  @apply border border-slate-200 px-2 py-1 align-top;
+}
+.ac-body img {
+  @apply my-2 max-h-[480px] max-w-full rounded border border-slate-200;
+}
+.ac-body [data-user-id] {
+  @apply rounded bg-indigo-50 px-1 text-indigo-800;
+}
+.ac-body .ac-missing-image,
+.ac-body .ac-external-image {
+  @apply inline-block rounded border border-dashed border-slate-300 bg-slate-50 px-2 py-0.5 text-sm text-slate-500;
+}
+
+/* Search highlights (rendered as <mark> from control-character markers). */
+mark {
+  @apply rounded-sm bg-amber-200/70 px-0.5 text-inherit;
+}
+}
+
+.target-flash {
+  animation: flash 2.5s ease-out;
+}
+@keyframes flash {
+  from {
+    background-color: rgb(254 243 199);
+  }
+  to {
+    background-color: transparent;
+  }
+}
