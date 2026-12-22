@@ -50,12 +50,12 @@ Key format facts (details in the doc): timestamps are unix seconds with 0 = unse
 ## Status and next step
 
 - Phase 1 (structure, types, docs) and Phase 2 (import) are done and approved.
-- **Phase 3 (app) is approved.** The scope and decisions below were agreed with the user:
+- **Phase 3 (app):** the scope and decisions below were agreed with the user:
   - Stack: Bun, TypeScript (strict), bun:sqlite with FTS5 (`archive.sqlite` from `bun run import`), a small Bun API bound to 127.0.0.1, React + Vite, Tailwind, a few shadcn/ui components only where needed, TanStack Router, and TanStack Table only for large lists. Later: build a single executable with `bun build --compile`.
   - MVP: project list with search and filters (including completed projects); project view (task lists, tasks, discussions, notes, files, time records, expenses); task view (description, subtasks, comments, attachments, metadata); global full-text search; attachment preview and download from local files; invoices and estimates with line items; people and companies (including former users); stable, linkable URLs for every record.
   - Choosing an export: a folder browser inside the app, served by the local API (directories only, checked with `validateExportDir`), plus a list of recently opened exports. Opening an export runs unzip and import if needed. One SQLite file per export.
   - Security: render only `body_html` as HTML; everything else as text. Serve a strict Content-Security-Policy (no inline scripts, `img-src 'self'`, no remote requests). Serve files only through `attachments.local_path` / `project_files.local_path` (id lookup, never a path taken from the request), with `Content-Disposition`, `X-Content-Type-Options: nosniff`, and SVG/HTML served as downloads or sandboxed. Implement `/api/attachments/<id>/inline` (the importer rewrites inline images to it).
   - Not in the MVP: teams (empty); orphaned files (a simple list later).
-- **Phase 3 MVP is implemented and waiting for the user's approval.** Server in `src/server/`, UI in `src/web/`, details in docs/app.md. Open: user test with the real data (incl. PDF preview, which headless Chrome can't render), then single executable, orphaned files list.
+- **Phase 3 MVP is done and approved** (tested by the user with the real data, incl. PDF preview). Server in `src/server/`, UI in `src/web/`, details in docs/app.md. Possible next steps: single executable (`bun build --compile`), orphaned files list.
 - Develop and take screenshots only with the invented sample export (`bun run sample`, then `bun run import --export sample-export`). The user tests with the real data.
 - Work in small commits and stop for the user's approval when Phase 3 is done.
