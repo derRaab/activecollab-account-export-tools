@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { fileUrl, type Comment, type FileRow, type Tracked } from "../api";
 import { BILLABLE, bytes, dateTime, day, hours, money } from "../format";
 import { PersonLink, TargetLink } from "./links";
-import { DataTable, type Columns } from "./table";
+import { DataTable, unsetAsEmpty, type Columns } from "./table";
 import { Badge, Card, Empty, Html, useKey } from "./ui";
 
 const IMAGE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"]);
@@ -111,20 +111,21 @@ const billable = (s: number) => <Badge tone={s === 0 ? "gray" : s === 3 ? "green
 /** Time records or expenses. `money` formats expense values; time values are hours. */
 export function TrackedTable({ rows, kind, showParent = true }: { rows: Tracked[]; kind: "time" | "expenses"; showParent?: boolean }) {
   const cols: Columns<Tracked> = [
-    { id: "date", accessorKey: "recordDate", header: "Date", cell: (c) => <span className="whitespace-nowrap">{day(c.row.original.recordDate)}</span>, sortFn: "basic" },
+    { id: "date", accessorFn: (r) => unsetAsEmpty(r.recordDate), header: "Date", cell: (c) => <span className="whitespace-nowrap">{day(c.row.original.recordDate)}</span>, sortFn: "number" },
     { id: "person", accessorFn: (r) => r.user?.name ?? "", header: "Person", cell: (c) => <PersonLink p={c.row.original.user} />, sortFn: "text" },
     {
       id: "value",
       accessorKey: "value",
       header: kind === "time" ? "Hours" : "Amount",
+      meta: { align: "right" },
       cell: (c) => <span className="whitespace-nowrap tabular-nums">{kind === "time" ? hours(c.row.original.value) : money(c.row.original.value.toFixed(2))}</span>,
-      sortFn: "basic",
+      sortFn: "number",
     },
     { id: "summary", accessorKey: "summary", header: "Summary", cell: (c) => c.row.original.summary || <span className="text-slate-400">—</span>, sortFn: "text" },
     ...(showParent
       ? ([{ id: "task", accessorFn: (r: Tracked) => r.parent?.name ?? "", header: "Task", cell: (c) => (c.row.original.parent ? <TargetLink t={c.row.original.parent} /> : <span className="text-slate-400">Project</span>), sortFn: "text" }] as Columns<Tracked>)
       : []),
-    { id: "billable", accessorKey: "billableStatus", header: "Billable", cell: (c) => billable(c.row.original.billableStatus), sortFn: "basic" },
+    { id: "billable", accessorFn: (r) => BILLABLE[r.billableStatus] ?? `Status ${r.billableStatus}`, header: "Billable", cell: (c) => billable(c.row.original.billableStatus), sortFn: "number" },
   ];
   const total = rows.reduce((a, r) => a + r.value, 0);
   return (
@@ -137,7 +138,7 @@ export function TrackedTable({ rows, kind, showParent = true }: { rows: Tracked[
         <tr>
           <td className="px-3 py-2">Total</td>
           <td />
-          <td className="px-3 py-2 tabular-nums">{kind === "time" ? hours(Math.round(total * 100) / 100) : money(total.toFixed(2))}</td>
+          <td className="px-3 py-2 text-right tabular-nums">{kind === "time" ? hours(Math.round(total * 100) / 100) : money(total.toFixed(2))}</td>
           <td colSpan={showParent ? 3 : 2} />
         </tr>
       }

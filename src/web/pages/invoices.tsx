@@ -2,8 +2,8 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { EstimateRow, InvoiceDetail, InvoiceRow } from "../api";
 import { ByLine, ProjectLink } from "../components/links";
-import { DataTable, type Columns } from "../components/table";
-import { Badge, Card, Empty, Fields, PageHeader, RawJson, useKey } from "../components/ui";
+import { DataTable, unsetAsEmpty, type Columns } from "../components/table";
+import { Badge, Card, Fields, PageHeader, RawJson, useKey } from "../components/ui";
 import { date, dateTime, isoDay, markupToText, money } from "../format";
 
 const invoicesRoute = getRouteApi("/x/$key/invoices");
@@ -30,14 +30,14 @@ export function InvoicesPage() {
           {c.row.original.number || `#${c.row.original.id}`}
         </Link>
       ),
-      sortFn: "alphanumeric",
+      sortFn: "text",
     },
     { id: "company", accessorKey: "companyName", header: "Client", sortFn: "text" },
-    { id: "issued", accessorKey: "issuedOn", header: "Issued", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.issuedOn)}</span>, sortFn: "alphanumeric" },
-    { id: "due", accessorKey: "dueOn", header: "Due", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.dueOn)}</span>, sortFn: "alphanumeric" },
+    { id: "issued", accessorKey: "issuedOn", header: "Issued", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.issuedOn)}</span>, sortFn: "text" },
+    { id: "due", accessorKey: "dueOn", header: "Due", cell: (c) => <span className="whitespace-nowrap">{isoDay(c.row.original.dueOn)}</span>, sortFn: "text" },
     { id: "status", accessorKey: "status", header: "Status", cell: (c) => <Badge tone={INVOICE_TONE[c.row.original.status]}>{cap(c.row.original.status)}</Badge>, sortFn: "text" },
-    { id: "total", accessorFn: (r) => num(r.total), header: "Total", cell: (c) => amount(c.row.original.total), sortFn: "basic" },
-    { id: "balance", accessorFn: (r) => num(r.balanceDue), header: "Balance due", cell: (c) => amount(c.row.original.balanceDue), sortFn: "basic" },
+    { id: "total", accessorFn: (r) => num(r.total), header: "Total", meta: { align: "right" }, cell: (c) => amount(c.row.original.total), sortFn: "number" },
+    { id: "balance", accessorFn: (r) => num(r.balanceDue), header: "Balance due", meta: { align: "right" }, cell: (c) => amount(c.row.original.balanceDue), sortFn: "number" },
   ];
   return (
     <div className="max-w-6xl">
@@ -50,38 +50,19 @@ export function InvoicesPage() {
 }
 
 function Items({ items }: { items: InvoiceDetail["items"] }) {
-  if (!items.length) return <Empty>No line items.</Empty>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            <th className="py-2 pr-2">#</th>
-            <th className="py-2 pr-2">Description</th>
-            <th className="py-2 pr-2 text-right">Qty</th>
-            <th className="py-2 pr-2 text-right">Unit cost</th>
-            <th className="py-2 pr-2 text-right">Discount</th>
-            <th className="py-2 pr-2 text-right">Tax</th>
-            <th className="py-2 text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => (
-            <tr key={`${i.position}-${i.id}`} className="border-b border-slate-100 align-top last:border-0">
-              <td className="py-2 pr-2 text-slate-400">{i.position + 1}</td>
-              {/* Descriptions can contain markup in the export: converted to plain text. */}
-              <td className="py-2 pr-2 whitespace-pre-wrap">{markupToText(i.description)}</td>
-              <td className="py-2 pr-2 text-right tabular-nums">{i.quantity}</td>
-              <td className="py-2 pr-2 text-right">{amount(i.unitCost)}</td>
-              <td className="py-2 pr-2 text-right">{Number(i.discountRate) ? `${i.discountRate} %` : "—"}</td>
-              <td className="py-2 pr-2 text-right">{Number(i.firstTax) || Number(i.secondTax) ? amount(String(i.firstTax)) : "—"}</td>
-              <td className="py-2 text-right font-medium">{amount(i.total)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  type Item = InvoiceDetail["items"][number];
+  const tax = (i: Item) => (Number(i.firstTax) || Number(i.secondTax) ? Number(i.firstTax) : undefined);
+  const cols: Columns<Item> = [
+    { id: "position", accessorKey: "position", header: "#", cell: (c) => <span className="text-slate-400">{c.row.original.position + 1}</span>, sortFn: "number" },
+    // Descriptions can contain markup in the export: converted to plain text.
+    { id: "description", accessorFn: (i) => markupToText(i.description), header: "Description", cell: (c) => <span className="whitespace-pre-wrap">{c.getValue() as string}</span>, sortFn: "text" },
+    { id: "quantity", accessorFn: (i) => Number(i.quantity), header: "Qty", meta: { align: "right" }, cell: (c) => <span className="tabular-nums">{c.row.original.quantity}</span>, sortFn: "number" },
+    { id: "unitCost", accessorFn: (i) => Number(i.unitCost), header: "Unit cost", meta: { align: "right" }, cell: (c) => amount(c.row.original.unitCost), sortFn: "number" },
+    { id: "discount", accessorFn: (i) => Number(i.discountRate) || undefined, header: "Discount", meta: { align: "right" }, cell: (c) => (Number(c.row.original.discountRate) ? `${c.row.original.discountRate} %` : "—"), sortFn: "number" },
+    { id: "tax", accessorFn: tax, header: "Tax", meta: { align: "right" }, cell: (c) => (tax(c.row.original) !== undefined ? amount(String(c.row.original.firstTax)) : "—"), sortFn: "number" },
+    { id: "total", accessorFn: (i) => Number(i.total), header: "Total", meta: { align: "right" }, cell: (c) => <span className="font-medium">{amount(c.row.original.total)}</span>, sortFn: "number" },
+  ];
+  return <DataTable data={items} columns={cols} empty="No line items." />;
 }
 
 function Totals({ t }: { t: InvoiceDetail["totals"] }) {
@@ -180,10 +161,10 @@ export function EstimatesPage() {
       sortFn: "text",
     },
     { id: "company", accessorKey: "companyName", header: "Client", sortFn: "text" },
-    { id: "created", accessorKey: "createdOn", header: "Created", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.createdOn)}</span>, sortFn: "basic" },
-    { id: "sent", accessorKey: "sentOn", header: "Sent", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.sentOn)}</span>, sortFn: "basic" },
+    { id: "created", accessorFn: (r) => unsetAsEmpty(r.createdOn), header: "Created", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.createdOn)}</span>, sortFn: "number" },
+    { id: "sent", accessorFn: (r) => unsetAsEmpty(r.sentOn), header: "Sent", cell: (c) => <span className="whitespace-nowrap">{date(c.row.original.sentOn)}</span>, sortFn: "number" },
     { id: "status", accessorKey: "status", header: "Status", cell: (c) => <Badge tone={ESTIMATE_TONE[c.row.original.status] ?? "gray"}>{cap(c.row.original.status)}</Badge>, sortFn: "text" },
-    { id: "total", accessorFn: (r) => num(r.total), header: "Total", cell: (c) => amount(c.row.original.total), sortFn: "basic" },
+    { id: "total", accessorFn: (r) => num(r.total), header: "Total", meta: { align: "right" }, cell: (c) => amount(c.row.original.total), sortFn: "number" },
   ];
   return (
     <div className="max-w-6xl">

@@ -3,7 +3,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { fileUrl, type FileRow } from "../api";
 import { PersonLink, TargetLink } from "../components/links";
 import { FileGrid, TrackedTable } from "../components/records";
-import { DataTable, type Columns } from "../components/table";
+import { DataTable, unsetAsEmpty, type Columns } from "../components/table";
 import { Badge, Card, Empty, useKey } from "../components/ui";
 import { bytes, date, dateTime } from "../format";
 
@@ -93,11 +93,13 @@ export function ProjectFilesPage() {
     },
     { id: "where", accessorFn: (r) => r.parent?.name ?? "", header: "Attached to", cell: (c) => (c.row.original.parent ? <TargetLink t={c.row.original.parent} /> : "—"), sortFn: "text" },
     { id: "by", accessorFn: (r) => r.created.by?.name ?? "", header: "Uploaded by", cell: (c) => <PersonLink p={c.row.original.created.by} />, sortFn: "text" },
-    { id: "on", accessorFn: (r) => r.created.on, header: "Date", cell: (c) => <span className="whitespace-nowrap">{dateTime(c.row.original.created.on)}</span>, sortFn: "basic" },
-    { id: "size", accessorKey: "size", header: "Size", cell: (c) => <span className="whitespace-nowrap tabular-nums">{bytes(c.row.original.size)}</span>, sortFn: "basic" },
+    { id: "on", accessorFn: (r) => unsetAsEmpty(r.created.on), header: "Date", cell: (c) => <span className="whitespace-nowrap">{dateTime(c.row.original.created.on)}</span>, sortFn: "number" },
+    { id: "size", accessorKey: "size", header: "Size", meta: { align: "right" }, cell: (c) => <span className="whitespace-nowrap tabular-nums">{bytes(c.row.original.size)}</span>, sortFn: "number" },
     {
       id: "dl",
-      header: "",
+      accessorFn: (r) => (r.available ? "Download" : "missing"),
+      header: "File",
+      sortFn: "text",
       cell: (c) =>
         c.row.original.available ? (
           <a href={fileUrl(key, "attachment", c.row.original.id, "download")} download>

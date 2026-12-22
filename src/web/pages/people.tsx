@@ -50,7 +50,7 @@ export function PeoplePage() {
         ),
       sortFn: "text",
     },
-    { id: "refs", accessorKey: "refCount", header: "References", cell: (c) => <span className="tabular-nums">{c.row.original.refCount}</span>, sortFn: "basic" },
+    { id: "refs", accessorKey: "refCount", header: "References", meta: { align: "right" }, cell: (c) => <span className="tabular-nums">{c.row.original.refCount}</span>, sortFn: "number" },
   ];
   return (
     <div className="max-w-6xl">
@@ -186,8 +186,8 @@ export function CompaniesPage() {
       ),
       sortFn: "text",
     },
-    { id: "users", accessorKey: "users", header: "People", sortFn: "basic" },
-    { id: "projects", accessorKey: "projects", header: "Projects", sortFn: "basic" },
+    { id: "users", accessorKey: "users", header: "People", meta: { align: "right" }, sortFn: "number" },
+    { id: "projects", accessorKey: "projects", header: "Projects", meta: { align: "right" }, sortFn: "number" },
   ];
   return (
     <div className="max-w-4xl">

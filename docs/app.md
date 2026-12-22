@@ -63,6 +63,7 @@ Tests: [tests/server.test.ts](../tests/server.test.ts) (headers, Host/Origin che
 
 - [src/server/](../src/server/): `app.ts` (routes, static files), `queries.ts` (read-only SQL to JSON), `search.ts`, `files.ts`, `security.ts`, `registry.ts` (exports, databases, imports), `browse.ts` (folder browser), `import-worker.ts`.
 - [src/web/](../src/web/): `router.tsx` (route tree and loaders), `api.ts` (typed client, response types inferred from `queries.ts`), `pages/`, `components/`.
+- Tables: every table uses `DataTable` ([src/web/components/table.tsx](../src/web/components/table.tsx)), sortable by each column with a click on its header (again to reverse, a third time for the original order). Text columns sort naturally, case-insensitive and locale-aware (`Ä` next to `A`, `Task 2` before `Task 10`), and number, amount and date columns numerically. Empty values and unset dates stay at the bottom. Sorting is per page view and not part of the URL. Test: [tests/web-table.test.tsx](../tests/web-table.test.tsx).
 - `src/server/main.ts`: `runServer`, the startup shared by `scripts/serve.ts` and the executable.
 - [scripts/serve.ts](../scripts/serve.ts), [scripts/dev.ts](../scripts/dev.ts), [scripts/build-exe.ts](../scripts/build-exe.ts).
 
