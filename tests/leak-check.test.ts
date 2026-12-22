@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exportNeedles, findHits } from "../scripts/leak-check";
@@ -27,6 +27,24 @@ describe("leak-check on an export with zips only (nothing extracted)", () => {
     for (const s of names) expect(needles.values.has(s)).toBe(true);
     expect(findHits("x.md", `notes: ${names[0]}`, needles, new Set())).toHaveLength(1);
     expect(readdirSync(join(exportDir, "projects")).every((n) => n.endsWith(".zip"))).toBe(true);
+  });
+
+  const leakCheck = (args: string[], env: Record<string, string> = {}) =>
+    Bun.spawnSync(["bun", join(REPO_ROOT, "scripts/leak-check.ts"), ...args], { cwd: REPO_ROOT, stdout: "pipe", stderr: "pipe", env: { PATH: process.env.PATH ?? "", ...env } });
+
+  test("without a complete export the check fails (exit 2) instead of skipping, without printing the path", () => {
+    const missing = leakCheck(["--export", join(dir, "invented-customer-name")]);
+    expect(missing.exitCode).toBe(2);
+    expect(missing.stderr.toString()).toContain("the folder given by --export does not exist");
+    const partial = join(dir, "partial");
+    mkdirSync(join(partial, "projects"), { recursive: true });
+    writeFileSync(join(partial, "users.json"), "[]");
+    const viaEnv = leakCheck([], { AC_EXPORT_DIR: partial });
+    expect(viaEnv.exitCode).toBe(2);
+    expect(viaEnv.stderr.toString()).toContain("the folder in AC_EXPORT_DIR is not a complete export (missing:");
+    expect(viaEnv.stderr.toString()).toContain("upload/");
+    for (const r of [missing, viaEnv]) expect(`${r.stdout}${r.stderr}`).not.toContain("invented-customer-name");
+    expect(`${viaEnv.stdout}${viaEnv.stderr}`).not.toContain(dir);
   });
 
   test("an unreadable project zip stops the check (exit 2), naming the project id only", () => {

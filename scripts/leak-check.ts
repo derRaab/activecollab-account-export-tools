@@ -5,13 +5,16 @@
  *   bun scripts/leak-check.ts            # all tracked + untracked, non-ignored files
  *   bun scripts/leak-check.ts --staged   # staged content (used by the pre-commit hook)
  *
+ * It needs a complete export to compare against (`--export <dir>`, AC_EXPORT_DIR, or data/export) and fails
+ * with exit code 2 if there is none, so the pre-commit hook can't pass without checking anything.
+ *
  * Allow a false positive by adding the sha256 of the lowercased value to scripts/config/leak-allowlist.json
  * (use `--hash-hits` to print the hashes of the hits, which are not reversible).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT, resolveExportDir } from "../src/lib/export-dir";
+import { REPO_ROOT, resolveExportDir, validateExportDir } from "../src/lib/export-dir";
 import { classifyString } from "../src/lib/classify";
 import { listSources, ProjectZipError, readSource } from "../src/lib/sources";
 import { isTechnicalKey } from "../src/lib/technical";
@@ -151,9 +154,14 @@ async function main() {
   const staged = process.argv.includes("--staged");
   const showHashes = process.argv.includes("--hash-hits");
   const exportDir = resolveExportDir(process.argv.slice(2).filter((a) => a !== "--staged" && a !== "--hash-hits"));
-  if (!existsSync(exportDir)) {
-    console.log("leak-check: no export directory found; nothing to compare against (skipped).");
-    return;
+  const check = validateExportDir(exportDir);
+  if (!check.ok) {
+    // Name where the folder came from, not its path (a path given by the user may contain names).
+    const from = process.argv.includes("--export") ? "the folder given by --export" : process.env.AC_EXPORT_DIR ? "the folder in AC_EXPORT_DIR" : "data/export";
+    const why = existsSync(exportDir) ? `is not a complete export (missing: ${check.missing.join(", ")})` : "does not exist";
+    console.error(`leak-check: ${from} ${why}, so there is nothing to compare against.`);
+    console.error("leak-check: FAILED. Point it at your export with --export <dir>, or set AC_EXPORT_DIR (the pre-commit hook uses AC_EXPORT_DIR, else data/export).");
+    process.exit(2);
   }
   let needles: Needles;
   try {

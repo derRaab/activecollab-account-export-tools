@@ -15,7 +15,7 @@ A local, read-only, offline browser for a full ActiveCollab account export, kept
 - All other generated data goes to `data/build/<exportKey>/`, where exportKey is a hash of the export's absolute path.
 - Use invented data in docs, tests and fixtures.
 - No telemetry, CDNs or external requests at runtime. Servers bind to 127.0.0.1.
-- Run `bun run leak-check` before committing generated types or docs.
+- Run `bun run leak-check` before committing generated types or docs. It fails (exit 2) without a complete export to compare against (`--export`, `AC_EXPORT_DIR` or `data/export`), so the hook never passes unchecked.
 
 ## Commands
 
