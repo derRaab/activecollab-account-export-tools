@@ -1,9 +1,16 @@
 import { createHash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-/** Repository root (this file lives in src/lib). */
-export const REPO_ROOT = resolve(import.meta.dir, "../..");
+/** True inside a `bun build --compile` executable, whose modules live in Bun's virtual file system. */
+export const IS_COMPILED = /^(\/\$bunfs\/|[A-Za-z]:\\~BUN\\)/.test(import.meta.dir + "/");
+
+/**
+ * Root for `data/` (and, in the repository, everything else).
+ * From source: the repository root (this file lives in src/lib).
+ * In the single executable: the folder that holds the executable, so `data/build` and `data/export` sit next to it.
+ */
+export const REPO_ROOT = IS_COMPILED ? dirname(process.execPath) : resolve(import.meta.dir, "../..");
 export const DEFAULT_EXPORT_DIR = join(REPO_ROOT, "data/export");
 
 /** Top-level JSON files seen in the export this tool was built for. */

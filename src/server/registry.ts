@@ -9,7 +9,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { SCHEMA_VERSION } from "../import/db";
-import { exportKey, validateExportDir } from "../lib/export-dir";
+import { exportKey, IS_COMPILED, validateExportDir } from "../lib/export-dir";
 
 export const KEY_RE = /^[0-9a-f]{12}$/;
 const MAX_RECENT = 20;
@@ -203,10 +203,17 @@ export function metaOf(db: Database): Record<string, string> {
   return out;
 }
 
+/**
+ * The import worker as an entrypoint of the single executable, relative to its build root (the repository root,
+ * `--root .` in scripts/build-exe.ts). Inside the executable, workers are addressed by that path.
+ */
+export const COMPILED_WORKER_ENTRY = "src/server/import-worker.ts";
+const workerUrl = () => (IS_COMPILED ? `./${COMPILED_WORKER_ENTRY}` : new URL("./import-worker.ts", import.meta.url).href);
+
 /** Default importer: runs the import in a worker so the server stays responsive. */
 export const workerImporter: Importer = (exportDir, dbPath) =>
   new Promise((done) => {
-    const worker = new Worker(new URL("./import-worker.ts", import.meta.url).href);
+    const worker = new Worker(workerUrl());
     worker.onmessage = (e: MessageEvent<{ ok: boolean }>) => {
       done(e.data.ok === true);
       worker.terminate();

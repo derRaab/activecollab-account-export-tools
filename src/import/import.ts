@@ -6,7 +6,8 @@
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, readdirSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import { buildDirFor, exportKey, REPO_ROOT } from "../lib/export-dir";
+import secretFieldList from "../../scripts/config/secret-fields.json";
+import { buildDirFor, exportKey } from "../lib/export-dir";
 import { listSources, readSource, recordsOf } from "../lib/sources";
 import { unzipAll, type UnzipSummary } from "../lib/unzip";
 import { jsonType } from "../lib/walk";
@@ -23,9 +24,9 @@ export const SECRET_NAME = /(pass(word|wd)?|hash|token|secret|api_?key|salt|sess
 export const LOCATION_RE = /^\d{4}-\d{2}\/[0-9a-f]{128}(\.[A-Za-z0-9]{1,10})?$/;
 export const inlineImageUrl = (attachmentId: number) => `/api/attachments/${attachmentId}/inline`;
 
+/** Secret fields from scripts/config/secret-fields.json, bundled at build time (so it is embedded in the executable). */
 export function loadSecretFields(): Set<string> {
-  const p = join(REPO_ROOT, "scripts/config/secret-fields.json");
-  return new Set(existsSync(p) ? (JSON.parse(readFileSync(p, "utf8")) as string[]) : []);
+  return new Set(secretFieldList as string[]);
 }
 
 export function dbPathFor(exportDir: string): string {
